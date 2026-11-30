@@ -131,8 +131,8 @@ remote-dependencies:
 
 # https://github.com/openresty/lua-resty-lock/tags
 - name: lua-resty-lock
-  url: "https://github.com/openresty/lua-resty-lock/archive/v0.10.tar.gz"
-  version: "0.10"
+  url: "https://github.com/openresty/lua-resty-lock/archive/v0.09.tar.gz"
+  version: "0.09"
 
 # https://github.com/openresty/lua-resty-balancer/tags
 - name: lua-resty-balancer

@@ -208,7 +208,7 @@ ENV VER_OPENRESTY_UPLOAD=$VER_OPENRESTY_UPLOAD
 
 # lua-resty-lock
 # https://github.com/openresty/lua-resty-lock/tags
-ARG VER_OPENRESTY_LOCK=0.10
+ARG VER_OPENRESTY_LOCK=0.09
 ENV VER_OPENRESTY_LOCK=$VER_OPENRESTY_LOCK
 
 # lua-resty-balancer

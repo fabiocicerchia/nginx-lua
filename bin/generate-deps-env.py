@@ -278,6 +278,13 @@ def main():
             ver = pinned_lua_nginx_module
         elif name == "openresty_streamlua":
             ver = pinned_stream_lua
+        elif name == "openresty_lock" and version_tuple(resty_core_ver) < (0, 1, 35):
+            # lua-resty-lock >= 0.10's new() returns nil ("atomic ownership
+            # operations require an updated lua-resty-core and nginx") unless
+            # lua-resty-core exposes shdict compare_expire - added in
+            # v0.1.35rc3 (paired with lua-nginx-module v0.10.32rc8). Hold the
+            # last compatible release until resty_core_ver catches up.
+            ver = "0.09"
         elif is_commit:
             ver = get_latest_commit(repo_url)
         else:
