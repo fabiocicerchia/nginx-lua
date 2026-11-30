@@ -78,13 +78,13 @@ ENV LD_LIBRARY_PATH=$LD_LIBRARY_PATH
 # lua-nginx-module
 # https://github.com/openresty/lua-nginx-module
 # Production ready.
-ARG VER_LUA_NGINX_MODULE=0.10.31
+ARG VER_LUA_NGINX_MODULE=0.10.32rc8
 ENV VER_LUA_NGINX_MODULE=$VER_LUA_NGINX_MODULE
 
 # lua-resty-core
 # https://github.com/openresty/lua-resty-core
 # This library is production ready.
-ARG VER_LUA_RESTY_CORE=0.1.34rc2
+ARG VER_LUA_RESTY_CORE=0.1.35rc3
 ENV VER_LUA_RESTY_CORE=$VER_LUA_RESTY_CORE
 ARG LUA_LIB_DIR=/usr/local/share/lua/5.1
 ENV LUA_LIB_DIR=$LUA_LIB_DIR
@@ -186,7 +186,7 @@ ENV VER_ECHO_NGINX=$VER_ECHO_NGINX
 
 # stream-lua-nginx-module
 # https://github.com/openresty/stream-lua-nginx-module
-ARG VER_OPENRESTY_STREAMLUA=889cb589150a261811dc1b6d0d19e8a252ff3081
+ARG VER_OPENRESTY_STREAMLUA=717ca8b06b00aeaa84792732b7f63368a39abdb3
 ENV VER_OPENRESTY_STREAMLUA=$VER_OPENRESTY_STREAMLUA
 
 # lua-resty-limit-traffic
@@ -201,7 +201,7 @@ ENV VER_OPENRESTY_UPLOAD=$VER_OPENRESTY_UPLOAD
 
 # lua-resty-lock
 # https://github.com/openresty/lua-resty-lock/tags
-ARG VER_OPENRESTY_LOCK=0.09
+ARG VER_OPENRESTY_LOCK=0.10
 ENV VER_OPENRESTY_LOCK=$VER_OPENRESTY_LOCK
 
 # lua-resty-balancer

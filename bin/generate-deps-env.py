@@ -161,6 +161,11 @@ def get_stream_lua_commit_for_api_version(required_version):
             raise RuntimeError(f"Could not find ngx_stream_lua_version in {sha}:{api_path}")
         return int(m.group(1))
 
+    # Required version is still the current one (nothing bumped past it yet):
+    # the default branch head is the newest commit at that version.
+    if bump_commits and api_version_at(bump_commits[0]["sha"]) == required_version:
+        return get_latest_commit(f"https://github.com/{owner_repo}")
+
     for commit in bump_commits:
         sha = commit["sha"]
         if api_version_at(sha) == required_version + 1:
@@ -225,17 +230,22 @@ def main():
     # get_latest_tag() skips RC tags by design, which would pin us to v0.1.32
     # indefinitely - lua-resty-core hasn't cut a non-RC release since, and its
     # own newer tags (v0.1.33+) are all RC-only. VERIFIED_RESTY_CORE_RC is a
-    # floor, not a permanent override: OpenResty's own official v1.31.1.1
-    # bundle ships this exact lua-resty-core release (see
-    # openresty.org/en/changelog-1031001.html), paired with the STABLE
-    # lua-nginx-module v0.10.31 - de-risked by running in OpenResty's own
-    # numbered production release, not just an isolated upstream RC tag. The
+    # floor, not a permanent override: OpenResty's own official v1.31.9.1
+    # bundle ships this exact lua-resty-core release, paired with
+    # lua-nginx-module v0.10.32rc8 (VERIFIED_LUA_NGINX_MODULE_RC below) -
+    # de-risked by running in OpenResty's own numbered production release,
+    # not just an isolated upstream RC tag. It is also the first release
+    # with shdict compare_expire, which lua-resty-lock >= 0.10 requires. The
     # moment lua-resty-core cuts a real tag at or past this version, prefer
     # that one automatically - only fall back to the verified RC while
     # nothing non-RC has caught up yet. Bump VERIFIED_RESTY_CORE_RC by hand
     # when an even newer RC gets the same treatment (ships in an official
     # OpenResty release) ahead of its own next stable tag.
-    VERIFIED_RESTY_CORE_RC = "0.1.34rc2"
+    VERIFIED_RESTY_CORE_RC = "0.1.35rc3"
+    # resty-core's version guard only encodes 0.10.32, but lua-nginx-module
+    # has no stable v0.10.32 tag yet - just RCs. Same rule as above: use the
+    # RC OpenResty v1.31.9.1 bundles until a stable tag catches up.
+    VERIFIED_LUA_NGINX_MODULE_RC = "0.10.32rc8"
     latest_stable_resty_core = get_latest_tag("https://github.com/openresty/lua-resty-core")
     if version_tuple(latest_stable_resty_core) >= version_tuple(VERIFIED_RESTY_CORE_RC):
         resty_core_ver = latest_stable_resty_core
@@ -252,6 +262,12 @@ def main():
             file=sys.stderr,
         )
     pinned_lua_nginx_module = get_resty_core_required_lua_module(resty_core_ver)
+    latest_stable_lua_nginx_module = get_latest_tag("https://github.com/openresty/lua-nginx-module")
+    if (
+        version_tuple(latest_stable_lua_nginx_module) < version_tuple(pinned_lua_nginx_module)
+        and version_tuple(VERIFIED_LUA_NGINX_MODULE_RC) == version_tuple(pinned_lua_nginx_module)
+    ):
+        pinned_lua_nginx_module = VERIFIED_LUA_NGINX_MODULE_RC
     print(
         f"lua-resty-core {resty_core_ver} pins lua-nginx-module to "
         f"{pinned_lua_nginx_module}",
@@ -278,13 +294,6 @@ def main():
             ver = pinned_lua_nginx_module
         elif name == "openresty_streamlua":
             ver = pinned_stream_lua
-        elif name == "openresty_lock" and version_tuple(resty_core_ver) < (0, 1, 35):
-            # lua-resty-lock >= 0.10's new() returns nil ("atomic ownership
-            # operations require an updated lua-resty-core and nginx") unless
-            # lua-resty-core exposes shdict compare_expire - added in
-            # v0.1.35rc3 (paired with lua-nginx-module v0.10.32rc8). Hold the
-            # last compatible release until resty_core_ver catches up.
-            ver = "0.09"
         elif is_commit:
             ver = get_latest_commit(repo_url)
         else:
@@ -303,7 +312,8 @@ def main():
     # (every resty test bails with "ngx_http_lua_module X required"), and it
     # desyncs silently - fail the nightly here instead of in the image build.
     emitted_pin = get_resty_core_required_lua_module(template_vars["ver_lua_resty_core"])
-    if emitted_pin != template_vars["ver_lua_nginx_module"]:
+    # Numeric compare: 0.10.32rc8 satisfies a 0.10.32 requirement.
+    if version_tuple(emitted_pin) != version_tuple(template_vars["ver_lua_nginx_module"]):
         raise RuntimeError(
             f"version pair desync: lua-resty-core "
             f"{template_vars['ver_lua_resty_core']} requires lua-nginx-module "

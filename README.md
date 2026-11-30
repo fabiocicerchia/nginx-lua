@@ -398,8 +398,8 @@ The following are the available build-time options. They can be set using the `-
 | `VER_NJS`                    | `0.9.6`                                    | The version of [Njs](https://github.com/nginx/njs) to use. |
 | `VER_GEOIP`                  | `3.4`                                      | The version of [GeoIP2](https://github.com/leev/ngx_http_geoip2_module) to use. |
 | `VER_LUAJIT`                 | `2.1-20260311`                             | The version of [LuaJIT](https://github.com/openresty/luajit2) to use. |
-| `VER_LUA_NGINX_MODULE`       | `0.10.31`                                  | The version of [ngx_http_lua_module](https://github.com/openresty/lua-nginx-module) to use. |
-| `VER_LUA_RESTY_CORE`         | `0.1.34rc2`                                | The version of [lua-resty-core](https://github.com/openresty/lua-resty-core) to use. |
+| `VER_LUA_NGINX_MODULE`       | `0.10.32rc8`                               | The version of [ngx_http_lua_module](https://github.com/openresty/lua-nginx-module) to use. |
+| `VER_LUA_RESTY_CORE`         | `0.1.35rc3`                                | The version of [lua-resty-core](https://github.com/openresty/lua-resty-core) to use. |
 | `VER_LUAROCKS`               | `3.13.0`                                   | The version of [LuaRocks](https://luarocks.org/) to use. |
 | `VER_CLOUDFLARE_COOKIE`      | `f418d77082eaef48331302e84330488fdc810ef4` | The version of [lua-resty-cookie](https://github.com/cloudflare/lua-resty-cookie) to use. |
 | `VER_LUA_RESTY_LRUCACHE`     | `0.15`                                     | The version of [lua-resty-lrucache](https://github.com/openresty/lua-resty-lrucache) to use. |
@@ -409,13 +409,13 @@ The following are the available build-time options. They can be set using the `-
 | `VER_OPENRESTY_DNS`          | `0.23`                                     | The version of [lua-resty-dns](https://github.com/openresty/lua-resty-dns) to use. |
 | `VER_OPENRESTY_HEADERS`      | `0.39`                                     | The version of [headers-more-nginx-module](https://github.com/openresty/headers-more-nginx-module) to use. |
 | `VER_OPENRESTY_HEALTHCHECK`  | `0.08`                                     | The version of [lua-resty-upstream-healthcheck](https://github.com/openresty/lua-resty-upstream-healthcheck) to use. |
-| `VER_OPENRESTY_LOCK`         | `0.09`                                     | The version of [lua-resty-lock](https://github.com/openresty/lua-resty-lock) to use. |
+| `VER_OPENRESTY_LOCK`         | `0.10`                                     | The version of [lua-resty-lock](https://github.com/openresty/lua-resty-lock) to use. |
 | `VER_OPENRESTY_MEMCACHED`    | `0.17`                                     | The version of [lua-resty-memcached](https://github.com/openresty/lua-resty-memcached) to use. |
 | `VER_OPENRESTY_MYSQL`        | `0.29`                                     | The version of [lua-resty-mysql](https://github.com/openresty/lua-resty-mysql) to use. |
 | `VER_OPENRESTY_REDIS`        | `0.33`                                     | The version of [lua-resty-redis](https://github.com/openresty/lua-resty-redis) to use. |
 | `VER_OPENRESTY_SHELL`        | `0.03`                                     | The version of [lua-resty-shell](https://github.com/openresty/lua-resty-shell) to use. |
 | `VER_OPENRESTY_SIGNAL`       | `0.04`                                     | The version of [lua-resty-signal](https://github.com/openresty/lua-resty-signal) to use. |
-| `VER_OPENRESTY_STREAMLUA`    | `889cb58`                                  | The version of [stream-lua-nginx-module](https://github.com/openresty/stream-lua-nginx-module) to use. |
+| `VER_OPENRESTY_STREAMLUA`    | `717ca8b`                                  | The version of [stream-lua-nginx-module](https://github.com/openresty/stream-lua-nginx-module) to use. |
 | `VER_OPENRESTY_STRING`       | `0.16`                                     | The version of [lua-resty-string](https://github.com/openresty/lua-resty-string) to use. |
 | `VER_OPENRESTY_TABLEPOOL`    | `0.03`                                     | The version of [lua-tablepool](https://github.com/openresty/lua-tablepool) to use. |
 | `VER_OPENRESTY_UPLOAD`       | `0.11`                                     | The version of [lua-resty-upload](https://github.com/openresty/lua-resty-upload) to use. |

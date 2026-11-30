@@ -21,13 +21,13 @@ remote-dependencies:
 
 # https://github.com/openresty/lua-nginx-module/tags
 - name: lua-nginx-module
-  url: "https://github.com/openresty/lua-nginx-module/archive/v0.10.31.tar.gz"
-  version: "0.10.31"
+  url: "https://github.com/openresty/lua-nginx-module/archive/v0.10.32rc8.tar.gz"
+  version: "0.10.32rc8"
 
 # https://github.com/openresty/lua-resty-core/tags
 - name: lua-resty-core
-  url: "https://github.com/openresty/lua-resty-core/archive/v0.1.34rc2.tar.gz"
-  version: "0.1.34rc2"
+  url: "https://github.com/openresty/lua-resty-core/archive/v0.1.35rc3.tar.gz"
+  version: "0.1.35rc3"
 
 # https://github.com/luarocks/luarocks/tags
 - name: lua-rocks
@@ -116,8 +116,8 @@ remote-dependencies:
 
 # https://github.com/openresty/stream-lua-nginx-module/commits/master
 - name: stream-lua-nginx-module
-  url: "https://github.com/openresty/stream-lua-nginx-module/archive/889cb589150a261811dc1b6d0d19e8a252ff3081.tar.gz"
-  version: "889cb589150a261811dc1b6d0d19e8a252ff3081"
+  url: "https://github.com/openresty/stream-lua-nginx-module/archive/717ca8b06b00aeaa84792732b7f63368a39abdb3.tar.gz"
+  version: "717ca8b06b00aeaa84792732b7f63368a39abdb3"
 
 # https://github.com/openresty/lua-resty-limit-traffic/tags
 - name: lua-resty-limit-traffic
@@ -131,8 +131,8 @@ remote-dependencies:
 
 # https://github.com/openresty/lua-resty-lock/tags
 - name: lua-resty-lock
-  url: "https://github.com/openresty/lua-resty-lock/archive/v0.09.tar.gz"
-  version: "0.09"
+  url: "https://github.com/openresty/lua-resty-lock/archive/v0.10.tar.gz"
+  version: "0.10"
 
 # https://github.com/openresty/lua-resty-balancer/tags
 - name: lua-resty-balancer
