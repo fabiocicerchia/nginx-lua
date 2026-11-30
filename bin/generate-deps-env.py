@@ -232,7 +232,7 @@ def main():
     # own newer tags (v0.1.33+) are all RC-only. VERIFIED_RESTY_CORE_RC is a
     # floor, not a permanent override: OpenResty's own official v1.31.9.1
     # bundle ships this exact lua-resty-core release (see
-    # openresty.org/en/changelog-1031009.html), paired with
+    # openresty.org/en/changelog-1031009.html), paired with the RC
     # lua-nginx-module v0.10.32rc8 - de-risked by running in OpenResty's own
     # numbered production release, not just an isolated upstream RC tag. The
     # moment lua-resty-core cuts a real tag at or past this version, prefer
