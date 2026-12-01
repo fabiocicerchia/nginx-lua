@@ -148,7 +148,7 @@ def get_stream_lua_commit_for_api_version(required_version):
         timeout=30,
     )
     resp.raise_for_status()
-    bump_commits = resp.json()
+    header_commits = resp.json()
 
     def api_version_at(sha):
         raw = requests.get(
@@ -163,10 +163,10 @@ def get_stream_lua_commit_for_api_version(required_version):
 
     # Required version is still the current one (nothing bumped past it yet):
     # the default branch head is the newest commit at that version.
-    if bump_commits and api_version_at(bump_commits[0]["sha"]) == required_version:
+    if header_commits and api_version_at(header_commits[0]["sha"]) == required_version:
         return get_latest_commit(f"https://github.com/{owner_repo}")
 
-    for commit in bump_commits:
+    for commit in header_commits:
         sha = commit["sha"]
         if api_version_at(sha) == required_version + 1:
             parents = commit.get("parents", [])
