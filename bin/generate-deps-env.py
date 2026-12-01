@@ -259,7 +259,9 @@ def main():
         )
     pinned_lua_nginx_module = get_resty_core_required_lua_module(resty_core_ver)
     # If the required lua-nginx-module version has no stable tag yet, use the
-    # RC bundled in OpenResty v1.31.9.1 instead.
+    # RC bundled in OpenResty v1.31.9.1 instead. The RC must be for the same
+    # patch version as the required one: version_tuple() drops the rc suffix,
+    # so 0.10.32rc8 and 0.10.32 both compare as (0, 10, 32).
     VERIFIED_LUA_NGINX_MODULE_RC = "0.10.32rc8"
     latest_stable_lua_nginx_module = get_latest_tag("https://github.com/openresty/lua-nginx-module")
     if (
