@@ -161,10 +161,8 @@ def get_stream_lua_commit_for_api_version(required_version):
             raise RuntimeError(f"Could not find ngx_stream_lua_version in {sha}:{api_path}")
         return int(m.group(1))
 
-    # If the most recent commit on ngx_stream_lua_api.h is at the required
-    # version, fetch the latest commit on the default branch instead, to include
-    # later changes that don't touch that file (features like shdict
-    # compare_expire, bugfixes, security patches, etc.).
+    # If the most recent commit on ngx_stream_lua_api.h is aligned with the required version
+    # fetch the latest commit on the default branch to include any other bugfix, security patch, etc.
     if header_commits and api_version_at(header_commits[0]["sha"]) == required_version:
         return get_latest_commit(f"https://github.com/{owner_repo}")
 
