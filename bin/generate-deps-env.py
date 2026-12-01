@@ -242,11 +242,6 @@ def main():
     # when an even newer RC gets the same treatment (ships in an official
     # OpenResty release) ahead of its own next stable tag.
     VERIFIED_RESTY_CORE_RC = "0.1.35rc3"
-    # lua-resty-core 0.1.35rc3 requires lua-nginx-module 0.10.32, but there is
-    # no v0.10.32 tag to download yet, only v0.10.32rc1..rc8. Until that stable
-    # tag exists, pin this RC instead - the one OpenResty v1.31.9.1 ships.
-    # Ignored automatically once lua-nginx-module tags v0.10.32 or later.
-    VERIFIED_LUA_NGINX_MODULE_RC = "0.10.32rc8"
     latest_stable_resty_core = get_latest_tag("https://github.com/openresty/lua-resty-core")
     if version_tuple(latest_stable_resty_core) >= version_tuple(VERIFIED_RESTY_CORE_RC):
         resty_core_ver = latest_stable_resty_core
@@ -263,6 +258,9 @@ def main():
             file=sys.stderr,
         )
     pinned_lua_nginx_module = get_resty_core_required_lua_module(resty_core_ver)
+    # If the required lua-nginx-module version has no stable tag yet, use the
+    # RC bundled in OpenResty v1.31.9.1 instead.
+    VERIFIED_LUA_NGINX_MODULE_RC = "0.10.32rc8"
     latest_stable_lua_nginx_module = get_latest_tag("https://github.com/openresty/lua-nginx-module")
     if (
         version_tuple(latest_stable_lua_nginx_module) < version_tuple(pinned_lua_nginx_module)
