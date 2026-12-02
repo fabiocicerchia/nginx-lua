@@ -32,7 +32,9 @@ SHA256_LUAJIT={sha256_luajit}
 # NOTE: lua-resty-core pins this to an EXACT version (ngx_lua_version ~= check in
 # resty/core/base.lua), so it MUST match VER_LUA_RESTY_CORE's required version.
 # generate-deps-env.py derives this from resty-core - do not hand-edit without
-# also checking get_resty_core_required_lua_module().
+# also checking get_resty_core_required_lua_module(). May be an RC when the
+# required version has no stable tag yet - same rule as VER_LUA_RESTY_CORE:
+# only the RC an official OpenResty bundle ships (VERIFIED_LUA_NGINX_MODULE_RC).
 VER_LUA_NGINX_MODULE={ver_lua_nginx_module}
 SHA256_LUA_NGINX_MODULE={sha256_lua_nginx_module}
 

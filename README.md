@@ -43,12 +43,12 @@ Need help implementing this? [Get in touch](https://fabiocicerchia.it/contact).
 ## Supported tags and respective `Dockerfile` links
 
 <!-- START_SUPPORTED_TAGS -->
-- [`almalinux`, `1-almalinux`, `1.31-almalinux`, `1.31.9-almalinux`, `1-almalinux10.3-20261116`, `1.31-almalinux10.3-20261116`, `1.31.9-almalinux10.3-20261116`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.9/almalinux/10.3-20261116/Dockerfile)
-- [`1`, `1.31`, `1.31.9`, `alpine`, `latest`, `1-alpine`, `1.31-alpine`, `1.31.9-alpine`, `1-alpine3.24.4`, `1.31-alpine3.24.4`, `1.31.9-alpine3.24.4`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.9/alpine/3.24.4/Dockerfile)
-- [`amazonlinux`, `1-amazonlinux`, `1.31-amazonlinux`, `1.31.9-amazonlinux`, `1-amazonlinux2023.12.20261117.0`, `1.31-amazonlinux2023.12.20261117.0`, `1.31.9-amazonlinux2023.12.20261117.0`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.9/amazonlinux/2023.12.20261117.0/Dockerfile)
-- [`debian`, `1-debian`, `1.31-debian`, `1-debian13.7`, `1.31.9-debian`, `1.31-debian13.7`, `1.31.9-debian13.7`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.9/debian/13.7/Dockerfile)
-- [`fedora`, `1-fedora`, `1-fedora45`, `1.31-fedora`, `1.31-fedora45`, `1.31.9-fedora`, `1.31.9-fedora45`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.9/fedora/45/Dockerfile)
-- [`ubuntu`, `1-ubuntu`, `1.31-ubuntu`, `1-ubuntu26.04`, `1.31.9-ubuntu`, `1.31-ubuntu26.04`, `1.31.9-ubuntu26.04`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.9/ubuntu/26.04/Dockerfile)
+- [`almalinux`, `1-almalinux`, `1.31-almalinux`, `1.31.10-almalinux`, `1-almalinux10.3-20261116`, `1.31-almalinux10.3-20261116`, `1.31.10-almalinux10.3-20261116`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.10/almalinux/10.3-20261116/Dockerfile)
+- [`1`, `1.31`, `alpine`, `latest`, `1.31.10`, `1-alpine`, `1.31-alpine`, `1-alpine3.24.4`, `1.31.10-alpine`, `1.31-alpine3.24.4`, `1.31.10-alpine3.24.4`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.10/alpine/3.24.4/Dockerfile)
+- [`amazonlinux`, `1-amazonlinux`, `1.31-amazonlinux`, `1.31.10-amazonlinux`, `1-amazonlinux2023.12.20261120.0`, `1.31-amazonlinux2023.12.20261120.0`, `1.31.10-amazonlinux2023.12.20261120.0`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.10/amazonlinux/2023.12.20261120.0/Dockerfile)
+- [`debian`, `1-debian`, `1.31-debian`, `1-debian13.8`, `1.31.10-debian`, `1.31-debian13.8`, `1.31.10-debian13.8`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.10/debian/13.8/Dockerfile)
+- [`fedora`, `1-fedora`, `1-fedora45`, `1.31-fedora`, `1.31-fedora45`, `1.31.10-fedora`, `1.31.10-fedora45`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.10/fedora/45/Dockerfile)
+- [`ubuntu`, `1-ubuntu`, `1.31-ubuntu`, `1-ubuntu26.04`, `1.31.10-ubuntu`, `1.31-ubuntu26.04`, `1.31.10-ubuntu26.04`](https://github.com/fabiocicerchia/nginx-lua/blob/main/nginx/1.31.10/ubuntu/26.04/Dockerfile)
 <!-- END_SUPPORTED_TAGS -->
 
 **Note:** The full list of supported/unsupported tags can be found on [`docs/TAGS.md`](https://github.com/fabiocicerchia/nginx-lua/blob/main/docs/TAGS.md).
@@ -398,8 +398,8 @@ The following are the available build-time options. They can be set using the `-
 | `VER_NJS`                    | `0.9.6`                                    | The version of [Njs](https://github.com/nginx/njs) to use. |
 | `VER_GEOIP`                  | `3.4`                                      | The version of [GeoIP2](https://github.com/leev/ngx_http_geoip2_module) to use. |
 | `VER_LUAJIT`                 | `2.1-20260311`                             | The version of [LuaJIT](https://github.com/openresty/luajit2) to use. |
-| `VER_LUA_NGINX_MODULE`       | `0.10.31`                                  | The version of [ngx_http_lua_module](https://github.com/openresty/lua-nginx-module) to use. |
-| `VER_LUA_RESTY_CORE`         | `0.1.34rc2`                                | The version of [lua-resty-core](https://github.com/openresty/lua-resty-core) to use. |
+| `VER_LUA_NGINX_MODULE`       | `0.10.32rc8`                               | The version of [ngx_http_lua_module](https://github.com/openresty/lua-nginx-module) to use. |
+| `VER_LUA_RESTY_CORE`         | `0.1.35rc3`                                | The version of [lua-resty-core](https://github.com/openresty/lua-resty-core) to use. |
 | `VER_LUAROCKS`               | `3.13.0`                                   | The version of [LuaRocks](https://luarocks.org/) to use. |
 | `VER_CLOUDFLARE_COOKIE`      | `f418d77082eaef48331302e84330488fdc810ef4` | The version of [lua-resty-cookie](https://github.com/cloudflare/lua-resty-cookie) to use. |
 | `VER_LUA_RESTY_LRUCACHE`     | `0.15`                                     | The version of [lua-resty-lrucache](https://github.com/openresty/lua-resty-lrucache) to use. |
@@ -409,13 +409,13 @@ The following are the available build-time options. They can be set using the `-
 | `VER_OPENRESTY_DNS`          | `0.23`                                     | The version of [lua-resty-dns](https://github.com/openresty/lua-resty-dns) to use. |
 | `VER_OPENRESTY_HEADERS`      | `0.39`                                     | The version of [headers-more-nginx-module](https://github.com/openresty/headers-more-nginx-module) to use. |
 | `VER_OPENRESTY_HEALTHCHECK`  | `0.08`                                     | The version of [lua-resty-upstream-healthcheck](https://github.com/openresty/lua-resty-upstream-healthcheck) to use. |
-| `VER_OPENRESTY_LOCK`         | `0.09`                                     | The version of [lua-resty-lock](https://github.com/openresty/lua-resty-lock) to use. |
+| `VER_OPENRESTY_LOCK`         | `0.10`                                     | The version of [lua-resty-lock](https://github.com/openresty/lua-resty-lock) to use. |
 | `VER_OPENRESTY_MEMCACHED`    | `0.17`                                     | The version of [lua-resty-memcached](https://github.com/openresty/lua-resty-memcached) to use. |
 | `VER_OPENRESTY_MYSQL`        | `0.29`                                     | The version of [lua-resty-mysql](https://github.com/openresty/lua-resty-mysql) to use. |
 | `VER_OPENRESTY_REDIS`        | `0.33`                                     | The version of [lua-resty-redis](https://github.com/openresty/lua-resty-redis) to use. |
 | `VER_OPENRESTY_SHELL`        | `0.03`                                     | The version of [lua-resty-shell](https://github.com/openresty/lua-resty-shell) to use. |
 | `VER_OPENRESTY_SIGNAL`       | `0.04`                                     | The version of [lua-resty-signal](https://github.com/openresty/lua-resty-signal) to use. |
-| `VER_OPENRESTY_STREAMLUA`    | `889cb58`                                  | The version of [stream-lua-nginx-module](https://github.com/openresty/stream-lua-nginx-module) to use. |
+| `VER_OPENRESTY_STREAMLUA`    | `717ca8b`                                  | The version of [stream-lua-nginx-module](https://github.com/openresty/stream-lua-nginx-module) to use. |
 | `VER_OPENRESTY_STRING`       | `0.16`                                     | The version of [lua-resty-string](https://github.com/openresty/lua-resty-string) to use. |
 | `VER_OPENRESTY_TABLEPOOL`    | `0.03`                                     | The version of [lua-tablepool](https://github.com/openresty/lua-tablepool) to use. |
 | `VER_OPENRESTY_UPLOAD`       | `0.11`                                     | The version of [lua-resty-upload](https://github.com/openresty/lua-resty-upload) to use. |
