@@ -109,11 +109,11 @@ PACKAGE
   package-test-arm64-ubuntu                           testing the system package in arm64/v8 arch
 
 UTILITIES
-  auto-update                                         auto update supported versions, dockerfiles and tags
+  auto-update                                         regenerate supported versions, dockerfiles, fossa deps and tags from the versions tracked in deps/
   release                                             create a github release
-  generate-supported-versions                         generate supported_versions file
+  generate-supported-versions                         generate supported_versions file from deps/
   generate-dockerfiles                                generate all dockerfiles
-  generate-deps-env                                   generate .env for dependencies
+  generate-deps-env                                   generate .env for dependencies from deps/modules/modules.yml
   pull-nginx-entrypoints                              retrieves the official entrypoint files
   generate-metadata                                   generate metadata for all OS docker images
   update-tags                                         update docker tags file
@@ -125,6 +125,16 @@ UTILITIES
   changelog                                           generate a changelog since previous tag
 ```
 
+## How dependency updates work
+
+The versions of nginx, of the base images and of the nginx/Lua modules are pinned in the manifests under [`deps/`](../deps/README.md). Nothing else decides a version.
+
+- [Dependabot](../.github/dependabot.yml) checks upstream every day and opens a pull request that raises a version in one of those manifests.
+- The [`dependency-sync`](../.github/workflows/dependency-sync.yml) workflow runs `make auto-update` on that pull request and commits the files derived from the manifests: `supported_versions`, `src/.env.dist` (with the SHA256 of every source archive), the `nginx/` Dockerfile tree, the tag lists in `README.md` and `docs/TAGS.md`, and `fossa-deps.yml`.
+- CircleCI builds and tests the branch like any other.
+
+To pin or hold a version by hand, edit the manifest, run `make auto-update` and commit the result. [`deps/README.md`](../deps/README.md) has the details, including what to do when a pull request needs a rebase or the sync job fails.
+
 ## How to add a new supported OS
 
 Create two different files:
@@ -133,6 +143,7 @@ Create two different files:
 
 Customise the shell script to use the new distro:
 
+- Add a `FROM <image>:<tag>` line for the new distro in `deps/distros/Dockerfile`, and the shape of its tags to `DISTRO_TAGS` in `bin/tracked_versions.py` (same order as `SUPPORTED_OS` in `bin/common.py`)
 - Clone the relative alpine sections to match the new distro, then run `make generate-supported-versions`
 - Add in the top-level `Makefile` the new distro name in the variable `DISTROS`
 - Add a case in the `get_versions` function in `bin/_common.sh`

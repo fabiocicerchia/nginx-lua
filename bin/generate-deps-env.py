@@ -2,42 +2,93 @@
 """
 Generate dependencies environment file for nginx-lua.
 
-This script fetches the latest versions of all dependencies used in the nginx-lua
-project and generates an environment file with version variables. It queries
-the GitHub API to get the latest tags and commits.
+The version of every dependency is chosen in deps/modules/modules.yml, the
+manifest Dependabot keeps current. This script turns that manifest into the
+environment file image builds consume, adding what Dependabot cannot work out:
+
+  - the SHA256 of each source archive;
+  - the lua-resty-core / lua-nginx-module / stream-lua-nginx-module versions,
+    which have to match each other exactly (see main()).
+
+The file is printed to standard output; progress and warnings go to standard
+error. Standard library only, so it runs on a bare Python.
 """
 
+import functools
 import hashlib
+import json
+import os
 import re
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
-from urllib.parse import urlparse
-
-import requests
 
 from deps_manifest import DEPENDENCIES
+from tracked_versions import ManifestError, module_versions
+
+GITHUB_API = "https://api.github.com"
+GITHUB_RAW = "https://raw.githubusercontent.com"
+
+STREAM_LUA_REPO = "openresty/stream-lua-nginx-module"
+STREAM_LUA_API_HEADER = "src/api/ngx_stream_lua_api.h"
 
 
-def compute_sha256(url):
+def _open(url, timeout):
+    """Open an HTTPS URL, authenticating GitHub API calls when a token is available.
+
+    GITHUB_TOKEN (or GH_TOKEN) only raises the API rate limit: everything read
+    here is public. It is sent to api.github.com alone, as an unredirected
+    header so that it never follows a redirect to another host.
+    """
+    if not url.startswith("https://"):
+        raise ValueError(f"Refusing to fetch a non-HTTPS URL: {url}")
+
+    request = urllib.request.Request(url)
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token and url.startswith(f"{GITHUB_API}/"):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    return urllib.request.urlopen(request, timeout=timeout)  # nosec B310 - https only, checked above
+
+
+def fetch_text(url, timeout=30):
+    """Return the body of a URL as text."""
+    with _open(url, timeout) as response:
+        return response.read().decode("utf-8")
+
+
+def fetch_json(url, params, timeout=30):
+    """Return the decoded JSON body of a URL queried with the given parameters."""
+    return json.loads(fetch_text(f"{url}?{urllib.parse.urlencode(params)}", timeout))
+
+
+def compute_sha256(url, attempts=3):
     """Download a file and compute its SHA256 hash. Returns 'RECOMPUTE_REQUIRED' on failure."""
-    try:
-        resp = requests.get(url, timeout=60, stream=True, allow_redirects=True)
-        resp.raise_for_status()
-        h = hashlib.sha256()
-        for chunk in resp.iter_content(chunk_size=8192):
-            h.update(chunk)
-        return h.hexdigest()
-    except Exception as e:
-        print(
-            f"WARNING: Could not download {url} for SHA256 computation: {e}",
-            file=sys.stderr,
-        )
-        return "RECOMPUTE_REQUIRED"
+    for attempt in range(1, attempts + 1):
+        try:
+            h = hashlib.sha256()
+            with _open(url, timeout=60) as resp:
+                for chunk in iter(lambda: resp.read(65536), b""):
+                    h.update(chunk)
+            return h.hexdigest()
+        except Exception as e:
+            print(
+                f"WARNING: Could not download {url} for SHA256 computation: {e}",
+                file=sys.stderr,
+            )
+            # A 4xx will not get better: the archive is not there.
+            gone = isinstance(e, urllib.error.HTTPError) and e.code < 500
+            if gone or attempt == attempts:
+                break
+            time.sleep(2 * attempt)
+    return "RECOMPUTE_REQUIRED"
 
 
 def github_owner_repo(repo_url):
     """Extract owner/repo from a GitHub URL."""
-    parsed = urlparse(repo_url)
+    parsed = urllib.parse.urlparse(repo_url)
     parts = parsed.path.strip("/").split("/")
     return f"{parts[0]}/{parts[1]}"
 
@@ -55,21 +106,11 @@ def version_tuple(ver):
     return tuple(int(part) for part in match.group(1).split("."))
 
 
-def get_latest_tag(repo_url):
-    """Get the latest non-prerelease tag from a GitHub repository via API."""
-    owner_repo = github_owner_repo(repo_url)
-    url = f"https://api.github.com/repos/{owner_repo}/tags"
-    resp = requests.get(url, params={"per_page": 100}, timeout=30)
-    resp.raise_for_status()
-
-    for tag in resp.json():
-        name = tag["name"]
-        if any(x in name.lower() for x in ["rc", "alpha", "beta"]):
-            continue
-        # Strip leading 'v' if present
-        return name.lstrip("v")
-
-    return ""
+@functools.lru_cache(maxsize=None)
+def get_resty_core_base_lua(tag):
+    """Return (url, source) of resty/core/base.lua at lua-resty-core <tag>."""
+    url = f"{GITHUB_RAW}/openresty/lua-resty-core/v{tag}/lib/resty/core/base.lua"
+    return url, fetch_text(url)
 
 
 def get_resty_core_required_lua_module(tag):
@@ -83,15 +124,10 @@ def get_resty_core_required_lua_module(tag):
     may ship a stable release before its matching lua-resty-core does), so we
     derive the module version from resty-core to keep the pair consistent.
     """
-    url = (
-        "https://raw.githubusercontent.com/openresty/lua-resty-core/"
-        f"v{tag}/lib/resty/core/base.lua"
-    )
-    resp = requests.get(url, timeout=30)
-    resp.raise_for_status()
+    url, base_lua = get_resty_core_base_lua(tag)
 
     # The first `~= NNNNN` guard is the HTTP subsystem (ngx_http_lua_module).
-    match = re.search(r"ngx_lua_version\s*~=\s*(\d+)", resp.text)
+    match = re.search(r"ngx_lua_version\s*~=\s*(\d+)", base_lua)
     if not match:
         raise RuntimeError(f"Could not find ngx_lua_version check in {url}")
 
@@ -112,20 +148,59 @@ def get_resty_core_required_stream_lua_api_version(tag):
     major*1e6+minor*1e3+patch number - stream-lua-nginx-module doesn't
     version its releases that way).
     """
-    url = (
-        "https://raw.githubusercontent.com/openresty/lua-resty-core/"
-        f"v{tag}/lib/resty/core/base.lua"
-    )
-    resp = requests.get(url, timeout=30)
-    resp.raise_for_status()
+    url, base_lua = get_resty_core_base_lua(tag)
 
     match = re.search(
-        r"subsystem == 'stream'.*?ngx_lua_version\s*~=\s*(\d+)", resp.text, re.S
+        r"subsystem == 'stream'.*?ngx_lua_version\s*~=\s*(\d+)", base_lua, re.S
     )
     if not match:
         raise RuntimeError(f"Could not find stream ngx_lua_version check in {url}")
 
     return int(match.group(1))
+
+
+def get_stream_lua_api_version_at(sha):
+    """Return the ngx_stream_lua_version stream-lua-nginx-module defines at a commit."""
+    url = f"{GITHUB_RAW}/{STREAM_LUA_REPO}/{sha}/{STREAM_LUA_API_HEADER}"
+    m = re.search(r"ngx_stream_lua_version\s+(\d+)", fetch_text(url))
+    if not m:
+        raise RuntimeError(
+            f"Could not find ngx_stream_lua_version in {sha}:{STREAM_LUA_API_HEADER}"
+        )
+    return int(m.group(1))
+
+
+def resolve_stream_lua_commit(tracked_commit, required_version):
+    """Return the stream-lua-nginx-module commit to ship.
+
+    deps/modules/modules.yml pins a commit that Dependabot moves to the head of
+    the default branch. That commit ships as long as it is at the
+    ngx_stream_lua_version lua-resty-core requires, which makes the output a
+    function of the manifest alone. Once the branch has moved to another API
+    version the tracked commit cannot ship, and the newest commit that can is
+    looked up instead (get_stream_lua_commit_for_api_version).
+    """
+    tracked_version = get_stream_lua_api_version_at(tracked_commit)
+    if tracked_version == required_version:
+        return tracked_commit
+
+    print(
+        f"stream-lua-nginx-module: tracked commit {tracked_commit} is at "
+        f"ngx_stream_lua_version {tracked_version}, lua-resty-core requires "
+        f"{required_version} - looking up the newest commit at {required_version}",
+        file=sys.stderr,
+    )
+    commit = get_stream_lua_commit_for_api_version(required_version)
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise RuntimeError(f"Unexpected stream-lua-nginx-module commit id: {commit!r}")
+
+    found_version = get_stream_lua_api_version_at(commit)
+    if found_version != required_version:
+        raise RuntimeError(
+            f"stream-lua-nginx-module commit {commit} is at ngx_stream_lua_version "
+            f"{found_version}, not the required {required_version}"
+        )
+    return commit
 
 
 def get_stream_lua_commit_for_api_version(required_version):
@@ -134,61 +209,49 @@ def get_stream_lua_commit_for_api_version(required_version):
 
     The module bumps src/api/ngx_stream_lua_api.h's #define in its own commits
     (e.g. "bumped api version to 18"), so the commit tracking the *latest*
-    fixes at our required version is the parent of whichever commit bumps the
-    define to required_version + 1. Auto-tracking the latest commit on the
-    default branch (as for other is_commit deps) desyncs from whatever
-    ngx_stream_lua_version lua-resty-core actually requires - this is the
-    stream-subsystem equivalent of get_resty_core_required_lua_module().
+    fixes at our required version is the parent of whichever commit moves the
+    define away from it. Auto-tracking the latest commit on the default branch
+    (as for other is_commit deps) desyncs from whatever ngx_stream_lua_version
+    lua-resty-core actually requires - this is the stream-subsystem equivalent
+    of get_resty_core_required_lua_module().
     """
-    owner_repo = "openresty/stream-lua-nginx-module"
-    api_path = "src/api/ngx_stream_lua_api.h"
-    resp = requests.get(
-        f"https://api.github.com/repos/{owner_repo}/commits",
-        params={"path": api_path, "per_page": 100},
-        timeout=30,
+    # Commits that touched the header, newest first.
+    header_commits = fetch_json(
+        f"{GITHUB_API}/repos/{STREAM_LUA_REPO}/commits",
+        {"path": STREAM_LUA_API_HEADER, "per_page": 100},
     )
-    resp.raise_for_status()
-    header_commits = resp.json()
 
-    def api_version_at(sha):
-        raw = requests.get(
-            f"https://raw.githubusercontent.com/{owner_repo}/{sha}/{api_path}",
-            timeout=30,
-        )
-        raw.raise_for_status()
-        m = re.search(r"ngx_stream_lua_version\s+(\d+)", raw.text)
-        if not m:
-            raise RuntimeError(f"Could not find ngx_stream_lua_version in {sha}:{api_path}")
-        return int(m.group(1))
-
-    # If the most recent commit on ngx_stream_lua_api.h is at the required
-    # version, fetch the latest commit on the default branch to include any
-    # other bugfixes, security patches, etc.
-    if header_commits and api_version_at(header_commits[0]["sha"]) == required_version:
-        return get_latest_commit(f"https://github.com/{owner_repo}")
-
+    # Walk back to the newest header commit still at the required version. The
+    # header commit after it is the one that changed the version, so its parent
+    # is the last commit that can ship. (Not "the parent of a commit at
+    # required_version + 1": the header can be edited again after a bump.)
+    following = None
     for commit in header_commits:
-        sha = commit["sha"]
-        if api_version_at(sha) == required_version + 1:
-            parents = commit.get("parents", [])
+        if get_stream_lua_api_version_at(commit["sha"]) == required_version:
+            if following is None:
+                # Still the current API version: take the latest commit on the
+                # default branch to include any other bugfixes, security
+                # patches, etc.
+                return get_latest_commit(f"https://github.com/{STREAM_LUA_REPO}")
+            parents = following.get("parents", [])
             if not parents:
-                raise RuntimeError(f"Commit {sha} bumping to {required_version + 1} has no parent")
+                raise RuntimeError(
+                    f"Commit {following['sha']} moving ngx_stream_lua_version away "
+                    f"from {required_version} has no parent"
+                )
             return parents[0]["sha"]
+        following = commit
 
     raise RuntimeError(
-        f"Could not find the commit bumping ngx_stream_lua_version to "
-        f"{required_version + 1} (needed to pin the commit before it)"
+        f"Could not find a stream-lua-nginx-module commit at ngx_stream_lua_version "
+        f"{required_version} in the history of {STREAM_LUA_API_HEADER}"
     )
 
 
 def get_latest_commit(repo_url):
     """Get the latest commit SHA from a GitHub repository's default branch via API."""
     owner_repo = github_owner_repo(repo_url)
-    url = f"https://api.github.com/repos/{owner_repo}/commits"
-    resp = requests.get(url, params={"per_page": 1}, timeout=30)
-    resp.raise_for_status()
-
-    commits = resp.json()
+    commits = fetch_json(f"{GITHUB_API}/repos/{owner_repo}/commits", {"per_page": 1})
     if commits:
         return commits[0]["sha"]
 
@@ -215,23 +278,29 @@ def main():
 
     # Dependency list (repo, tarball URL pattern, ...) lives in deps_manifest.py,
     # shared with generate-fossa-deps.py so both stay in sync.
-    deps = [
-        (dep["key"], dep["repo_url"], dep["is_commit"], dep["tarball_pattern"])
-        for dep in DEPENDENCIES
-    ]
+    deps = [(dep["key"], dep["tarball_pattern"]) for dep in DEPENDENCIES]
+
+    # The version of each one is tracked in deps/modules/modules.yml, where
+    # Dependabot raises it.
+    try:
+        tracked = module_versions()
+    except ManifestError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
 
     template_vars = {}
 
     # lua-resty-core pins lua-nginx-module to an exact version (see
     # get_resty_core_required_lua_module), so resolve resty-core first and
-    # derive the module version from it instead of fetching each library's
-    # latest tag independently - that desyncs them whenever lua-nginx-module
+    # derive the module version from it instead of taking each library's
+    # tracked tag independently - that desyncs them whenever lua-nginx-module
     # ships a stable release before its matching lua-resty-core does.
     #
-    # get_latest_tag() skips RC tags by design, which would pin us to v0.1.32
-    # indefinitely - lua-resty-core hasn't cut a non-RC release since, and its
-    # own newer tags (v0.1.33+) are all RC-only. VERIFIED_RESTY_CORE_RC is a
-    # floor, not a permanent override: OpenResty's own official v1.31.9.1
+    # The manifest only follows stable tags (Dependabot skips release
+    # candidates), which would pin us to v0.1.32 indefinitely - lua-resty-core
+    # hasn't cut a non-RC release since, and its own newer tags (v0.1.33+) are
+    # all RC-only. VERIFIED_RESTY_CORE_RC is a floor, not a permanent
+    # override: OpenResty's own official v1.31.9.1
     # bundle ships this exact lua-resty-core release (see
     # openresty.org/en/changelog-1031009.html), paired with the RC
     # lua-nginx-module v0.10.32rc8 - de-risked by running in OpenResty's own
@@ -242,7 +311,7 @@ def main():
     # when an even newer RC gets the same treatment (ships in an official
     # OpenResty release) ahead of its own next stable tag.
     VERIFIED_RESTY_CORE_RC = "0.1.35rc3"
-    latest_stable_resty_core = get_latest_tag("https://github.com/openresty/lua-resty-core")
+    latest_stable_resty_core = tracked["lua_resty_core"]
     if version_tuple(latest_stable_resty_core) >= version_tuple(VERIFIED_RESTY_CORE_RC):
         resty_core_ver = latest_stable_resty_core
         print(
@@ -263,7 +332,7 @@ def main():
     # patch version as the required one: version_tuple() drops the rc suffix,
     # so 0.10.32rc8 and 0.10.32 both compare as (0, 10, 32).
     VERIFIED_LUA_NGINX_MODULE_RC = "0.10.32rc8"
-    latest_stable_lua_nginx_module = get_latest_tag("https://github.com/openresty/lua-nginx-module")
+    latest_stable_lua_nginx_module = tracked["lua_nginx_module"]
     if (
         version_tuple(latest_stable_lua_nginx_module) < version_tuple(pinned_lua_nginx_module)
         and version_tuple(VERIFIED_LUA_NGINX_MODULE_RC) == version_tuple(pinned_lua_nginx_module)
@@ -277,28 +346,28 @@ def main():
 
     # Same lock as lua-nginx-module above, for the stream subsystem.
     required_stream_api_version = get_resty_core_required_stream_lua_api_version(resty_core_ver)
-    pinned_stream_lua = get_stream_lua_commit_for_api_version(required_stream_api_version)
+    pinned_stream_lua = resolve_stream_lua_commit(
+        tracked["openresty_streamlua"], required_stream_api_version
+    )
     print(
         f"lua-resty-core {resty_core_ver} pins ngx_stream_lua_version to "
         f"{required_stream_api_version} -> commit {pinned_stream_lua}",
         file=sys.stderr,
     )
 
-    for name, repo_url, is_commit, tarball_pattern in deps:
-        print(f"Fetching version for {name}...", file=sys.stderr)
+    for name, tarball_pattern in deps:
+        print(f"Resolving version for {name}...", file=sys.stderr)
         if name == "lua_resty_core":
-            # NOT get_latest_tag(): that skips RC tags and would emit the
-            # stable 0.1.32 while lua_nginx_module below is derived from
+            # NOT the tracked tag: that is the newest stable one and would
+            # emit 0.1.32 while lua_nginx_module below is derived from
             # resty_core_ver - a pair that fails every resty test at runtime.
             ver = resty_core_ver
         elif name == "lua_nginx_module":
             ver = pinned_lua_nginx_module
         elif name == "openresty_streamlua":
             ver = pinned_stream_lua
-        elif is_commit:
-            ver = get_latest_commit(repo_url)
         else:
-            ver = get_latest_tag(repo_url)
+            ver = tracked[name]
 
         template_vars[f"ver_{name}"] = ver
 
@@ -311,7 +380,7 @@ def main():
 
     # The pair below is what actually breaks at runtime when it desyncs
     # (every resty test bails with "ngx_http_lua_module X required"), and it
-    # desyncs silently - fail the nightly here instead of in the image build.
+    # desyncs silently - fail the update here instead of in the image build.
     emitted_pin = get_resty_core_required_lua_module(template_vars["ver_lua_resty_core"])
     # Numeric compare: 0.10.32rc8 satisfies a 0.10.32 requirement.
     if version_tuple(emitted_pin) != version_tuple(template_vars["ver_lua_nginx_module"]):

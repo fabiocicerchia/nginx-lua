@@ -40,7 +40,8 @@ TAG_VER=$(shell date +'v1.%Y%m%d.%H%M%S')
 
 SUPPORTED_NGINX_VER_MAINLINE=$(shell cat supported_versions | grep nginx_mainline | cut -d= -f2)
 SUPPORTED_NGINX_VER_STABLE=$(shell cat supported_versions | grep nginx_stable | cut -d= -f2)
-UPSTREAM_NGINX_VER_MAINLINE=$(shell curl -s https://api.github.com/repos/nginx/docker-nginx/tags | grep '"name"' | head -n 1 | cut -d '"' -f 4)
+# The nginx/docker-nginx tag the entrypoint scripts are taken from: the mainline version this project builds.
+UPSTREAM_NGINX_VER_MAINLINE=$(SUPPORTED_NGINX_VER_MAINLINE)
 
 amd64_distros=$(addprefix amd64-, $(DISTROS))
 arm64_distros=$(addprefix arm64-, $(DISTROS))
@@ -248,28 +249,14 @@ $(packagetest_targets_arm64): ## testing the system package in arm64/v8 arch
 ################################################################################
 ##@ UTILITIES
 ################################################################################
-auto-update: generate-supported-versions pull-nginx-entrypoints generate-deps-env generate-dockerfiles generate-fossa-deps update-readme update-tags ## auto update supported versions, dockerfiles, fossa deps and tags
+# Versions are chosen in deps/, by Dependabot or by hand. This target rebuilds every file derived from them;
+# .github/workflows/dependency-sync.yml runs it on Dependabot's pull requests.
+auto-update: generate-supported-versions pull-nginx-entrypoints generate-deps-env generate-dockerfiles generate-fossa-deps update-readme update-tags ## regenerate supported versions, dockerfiles, fossa deps and tags from the versions tracked in deps/
 
 .setup_gitrepo:
 	git config user.name "$(GH_USERNAME)"
 	git config user.email "$(GH_USERNAME)@users.noreply.github.com"
 	git remote set-url --push origin "https://x-access-token:${GITHUB_TOKEN}@github.com/$(GH_USERNAME)/nginx-lua.git"
-
-auto-update-and-commit: .setup_gitrepo auto-update
-	git add supported_versions nginx/ src/ docs/TAGS.md README.md fossa-deps.yml || true; \
-	CHANGES=$$(git status --porcelain | wc -l | tr -d ' '); \
-	if [ "$$CHANGES" = "0" ]; then \
-		exit 1; \
-	fi; \
-	BRANCH_NAME="auto-update/$$(date +%Y%m%d-%H%M%S)"; \
-	git checkout -b "$$BRANCH_NAME"; \
-	git commit -m "Automated updates"; \
-	git push -u origin "$$BRANCH_NAME"; \
-	gh pr create \
-		--title "Automated dependency updates" \
-		--body "Automated PR created by CI pipeline.$$'\n\n'This PR contains updated supported versions, Dockerfiles, tags, and README." \
-		--base main \
-		--head "$$BRANCH_NAME"
 
 auto-commit-metadata: .setup_gitrepo generate-metadata
 	git add docs/metadata/ || true; \
@@ -314,14 +301,16 @@ release: ## create a github release per nginx track (stable + mainline), each ta
 		rm -rf dist; \
 	done
 
-generate-supported-versions: ## generate supported_versions file
+generate-supported-versions: ## generate supported_versions file from deps/
 	./bin/generate-supported-versions.py
 
 generate-dockerfiles: ## generate all dockerfiles
 	./bin/generate-dockerfiles.py
 
-generate-deps-env: ## generate .env for dependencies
-	./bin/generate-deps-env.py | tee ./src/.env.dist
+generate-deps-env: ## generate .env for dependencies from deps/modules/modules.yml
+	@# Written to a temporary file first: a pipe into the target would hide a generator failure and truncate the file.
+	./bin/generate-deps-env.py > ./src/.env.dist.tmp
+	mv ./src/.env.dist.tmp ./src/.env.dist
 
 generate-fossa-deps: ## regenerate fossa-deps.yml from src/.env.dist
 	./bin/generate-fossa-deps.py
@@ -361,7 +350,8 @@ generate-metadata: ## generate metadata for all OS docker images
 	echo $(DISTROS) | xargs -n1 $(META_CMD)
 
 update-tags: ## update docker tags file
-	./bin/generate_tags.py | tee docs/TAGS.md
+	./bin/generate_tags.py > docs/TAGS.md.tmp
+	mv docs/TAGS.md.tmp docs/TAGS.md
 
 update-readme: ## update supported docker tags in readme
 	./bin/update-readme.sh

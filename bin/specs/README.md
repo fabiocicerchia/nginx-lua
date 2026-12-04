@@ -41,7 +41,7 @@ Keeping release notes, docs and release readiness current.
 - **Changelog**: [Generating release notes](release-docs/changelog/release-changelog.feature) (6)
 - **README and tag tables**: [Listing published image tags for the README](release-docs/readme-and-tags-docs/readme-tag-listing-readme-tags.feature) (1), [README tag listing](release-docs/readme-and-tags-docs/readme-tag-listing.feature) (1), [Tags page](release-docs/readme-and-tags-docs/tags-page.feature) (1)
 - **Release validation**: [Validating a GitHub release before it ships](release-docs/release-validation/release-validation.feature) (2)
-- **Supported versions**: [Publishing the supported versions list](release-docs/supported-versions/supported-versions-generation.feature) (3), [Supported versions matrix](release-docs/supported-versions/supported-versions-matrix.feature) (1)
+- **Supported versions**: [Publishing the supported versions list](release-docs/supported-versions/supported-versions-generation.feature) (2), [Supported versions matrix](release-docs/supported-versions/supported-versions-matrix.feature) (1)
 
 ## Shared tooling
 
