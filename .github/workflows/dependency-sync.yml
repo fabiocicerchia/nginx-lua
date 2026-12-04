@@ -1,0 +1,87 @@
+# Finishes the pull requests Dependabot opens against deps/.
+#
+# Dependabot can raise a version in a manifest. It cannot compute the SHA256 of
+# a source archive, keep lua-resty-core and lua-nginx-module on matching
+# versions, or regenerate the Dockerfile tree and the docs that follow from a
+# version. The project's own generators do that: this workflow runs them
+# (`make auto-update`) on Dependabot's branch and pushes the result as one more
+# commit, so what gets reviewed, built by CircleCI and merged is complete.
+#
+# The pushed commit carries "[dependabot skip]", which tells Dependabot it may
+# discard that commit when it rebases or updates its pull request. Every time
+# it does, this workflow runs again on the new branch head.
+
+name: dependency-sync
+
+on:
+  pull_request:
+    paths: ["deps/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-sync-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    name: regenerate derived files
+    # Dependabot's own branches only. Anyone else changing deps/ runs
+    # `make auto-update` and commits the result: nobody's branch is rewritten
+    # behind their back. The author is checked, not the actor, because the
+    # actor is whoever pushed last.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # pushes the regenerated files to Dependabot's branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The branch, not the merge commit a pull_request run gets by default:
+          # the regenerated files are committed on top of it.
+          ref: ${{ github.event.pull_request.head.ref }}
+          persist-credentials: false # the token goes to the one `git push` below and nowhere else
+
+      - name: Regenerate everything derived from deps/
+        env:
+          # Read by bin/generate-deps-env.py for the GitHub API rate limit only.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make auto-update
+
+      - name: Refuse an incomplete set of checksums
+        run: |
+          set -euo pipefail
+          if grep -n "RECOMPUTE_REQUIRED" src/.env.dist; then
+            echo "::error file=src/.env.dist::A source archive could not be downloaded, so its SHA256 is missing. Re-run this job; if it keeps failing, the tag may not exist upstream."
+            exit 1
+          fi
+
+      - name: Commit and push the result
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+
+          # The files the generators own. The root Dockerfile is rewritten by
+          # generate-dockerfiles as well and is left out here on purpose: it
+          # has never been part of the automated update.
+          git add supported_versions nginx/ src/ docs/TAGS.md README.md fossa-deps.yml
+
+          if git diff --cached --quiet; then
+            echo "Nothing to commit: the derived files already match deps/."
+            exit 0
+          fi
+
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "deps: regenerate files derived from deps/ [dependabot skip]"
+
+          # Not a force push: if Dependabot moved the branch while this job was
+          # running, the push is rejected and the run for the new head takes over.
+          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/${HEAD_REF}"

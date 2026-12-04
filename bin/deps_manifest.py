@@ -1,16 +1,22 @@
 """
 Single source of truth for third-party nginx/Lua module dependencies.
 
-Used by generate-deps-env.py (resolves latest versions -> src/.env.dist) and
+Used by generate-deps-env.py (deps/modules/modules.yml -> src/.env.dist) and
 generate-fossa-deps.py (reads src/.env.dist -> fossa-deps.yml), so both stay
 in sync automatically instead of drifting apart.
+
+The version of each dependency is not here: it is tracked in
+deps/modules/modules.yml, which must have one `- uses:` line per entry below
+(tracked_versions.module_versions() refuses a mismatch).
 
 Fields:
     key:             lowercase identifier; VER_<KEY.upper()> is the .env.dist variable.
     fossa_name:      display name used in fossa-deps.yml.
     repo_url:        GitHub repo URL (no trailing slash).
     is_commit:       True if pinned to a commit SHA instead of a tag (tracks a branch).
-    tarball_pattern: archive URL template, {ver} is the tag/commit.
+    tarball_pattern: archive URL template, {ver} is the tag/commit. A `v{ver}`
+                     here means upstream tags are spelled v1.2.3, and the
+                     manifest ref must carry the same prefix.
 """
 
 DEPENDENCIES = [

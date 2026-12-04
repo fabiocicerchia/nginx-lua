@@ -252,7 +252,7 @@
     "source": "bin/generate-deps-env.py#github_owner_repo"
    },
    {
-    "candidate": "Streaming download in 8 KB chunks and request timeouts",
+    "candidate": "Streaming download, retries and request timeouts",
     "covered_by": "",
     "reason": "INTERNAL_MECHANISM",
     "source": "bin/generate-deps-env.py#compute_sha256"
@@ -268,6 +268,12 @@
     "covered_by": "",
     "reason": "TECH_BUILD",
     "source": "bin/generate-deps-env.py#main"
+   },
+   {
+    "candidate": "HTTPS-only fetch helper; GitHub token sent to api.github.com only",
+    "covered_by": "",
+    "reason": "INTERNAL_MECHANISM",
+    "source": "bin/generate-deps-env.py#_open"
    }
   ],
   "bin/generate-dockerfiles": [
@@ -306,22 +312,10 @@
   ],
   "bin/generate-supported-versions": [
    {
-    "candidate": "Version tag sort key and regex filtering",
+    "candidate": "Tag-shape patterns per distribution and manifest line parsing",
     "covered_by": "",
     "reason": "INTERNAL_MECHANISM",
-    "source": "bin/generate-supported-versions.py#_filter_and_sort_tags"
-   },
-   {
-    "candidate": "run_command subprocess wrapper exiting on failure",
-    "covered_by": "",
-    "reason": "INTERNAL_MECHANISM",
-    "source": "bin/generate-supported-versions.py#run_command"
-   },
-   {
-    "candidate": "fetch_mainline and fetch_stable wrappers",
-    "covered_by": "",
-    "reason": "TRIVIAL",
-    "source": "bin/generate-supported-versions.py#fetch_mainline"
+    "source": "bin/tracked_versions.py#read_image_tags"
    }
   ],
   "bin/generate-tags": [
@@ -611,12 +605,13 @@
   "bin.publishing.registry-push.004",
   "bin.publishing.registry-push.005",
   "bin.publishing.tagging.009",
-  "bin.release-docs.supported-versions.002"
+  "bin.release-docs.supported-versions.002",
+  "bin.release-docs.supported-versions.005"
  ],
  "scenarios": {
   "bin.dependencies.build-environment.001": {
    "file": "bin/specs/dependencies/build-environment/deps-env-generation.feature",
-   "fingerprint": "8ed5ca82cd5a",
+   "fingerprint": "e0663c460fca",
    "human": false,
    "rule": "dependencies.build-environment.resty-core-lua-module-pair-consistent",
    "source": "bin/generate-deps-env.py#get_resty_core_required_lua_module",
@@ -626,7 +621,7 @@
   },
   "bin.dependencies.build-environment.002": {
    "file": "bin/specs/dependencies/build-environment/deps-env-generation.feature",
-   "fingerprint": "3b6d26c02243",
+   "fingerprint": "f8f80fe393c1",
    "human": false,
    "rule": "dependencies.build-environment.resty-core-rc-floor",
    "source": "bin/generate-deps-env.py#main",
@@ -636,27 +631,27 @@
   },
   "bin.dependencies.build-environment.003": {
    "file": "bin/specs/dependencies/build-environment/deps-env-generation.feature",
-   "fingerprint": "873f90e045ed",
+   "fingerprint": "07c6f22265fc",
    "human": false,
    "rule": "dependencies.build-environment.stream-lua-commit-matches-resty-core",
-   "source": "bin/generate-deps-env.py#get_stream_lua_commit_for_api_version",
+   "source": "bin/generate-deps-env.py#resolve_stream_lua_commit",
    "status": "inferred",
    "test": "",
    "tests": []
   },
   "bin.dependencies.build-environment.004": {
    "file": "bin/specs/dependencies/build-environment/deps-env-generation.feature",
-   "fingerprint": "51089d35ff41",
+   "fingerprint": "51f089ed00b2",
    "human": false,
-   "rule": "dependencies.build-environment.other-deps-track-latest",
-   "source": "bin/generate-deps-env.py#get_latest_tag",
+   "rule": "dependencies.build-environment.other-deps-follow-manifest",
+   "source": "bin/tracked_versions.py#module_versions",
    "status": "inferred",
    "test": "",
    "tests": []
   },
   "bin.dependencies.build-environment.005": {
    "file": "bin/specs/dependencies/build-environment/deps-env-generation.feature",
-   "fingerprint": "33886e2c62c3",
+   "fingerprint": "a4bff7ecbb13",
    "human": false,
    "rule": "dependencies.build-environment.checksum-per-dependency",
    "source": "bin/generate-deps-env.py#compute_sha256",
@@ -666,7 +661,7 @@
   },
   "bin.dependencies.build-environment.006": {
    "file": "bin/specs/dependencies/build-environment/deps-env-generation.feature",
-   "fingerprint": "3b6d26c02243",
+   "fingerprint": "f8f80fe393c1",
    "human": false,
    "rule": "dependencies.build-environment.generation-fails-without-output-on-upstream-error",
    "source": "bin/generate-deps-env.py#main",
@@ -1206,9 +1201,9 @@
   },
   "bin.release-docs.supported-versions.003": {
    "file": "bin/specs/release-docs/supported-versions/supported-versions-generation.feature",
-   "fingerprint": "10fced46a9f8",
+   "fingerprint": "a0280ae9986d",
    "human": false,
-   "rule": "release-docs.supported-versions.lists-latest-versions",
+   "rule": "release-docs.supported-versions.lists-tracked-versions",
    "source": "bin/generate-supported-versions.py#main",
    "status": "inferred",
    "test": "",
@@ -1216,20 +1211,10 @@
   },
   "bin.release-docs.supported-versions.004": {
    "file": "bin/specs/release-docs/supported-versions/supported-versions-generation.feature",
-   "fingerprint": "10fced46a9f8",
+   "fingerprint": "a0280ae9986d",
    "human": false,
    "rule": "release-docs.supported-versions.abort-without-overwrite",
    "source": "bin/generate-supported-versions.py#main",
-   "status": "inferred",
-   "test": "",
-   "tests": []
-  },
-  "bin.release-docs.supported-versions.005": {
-   "file": "bin/specs/release-docs/supported-versions/supported-versions-generation.feature",
-   "fingerprint": "338a5ca9cda8",
-   "human": false,
-   "rule": "release-docs.supported-versions.registry-fallback",
-   "source": "bin/generate-supported-versions.py#fetch_specific",
    "status": "inferred",
    "test": "",
    "tests": []

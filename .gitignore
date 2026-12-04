@@ -204,3 +204,7 @@ cosign.key
 # End of https://www.toptal.com/developers/gitignore/api/vim,visualstudiocode,python
 
 dist
+
+# Left behind when a generator fails part-way (see generate-deps-env and update-tags in the Makefile)
+src/.env.dist.tmp
+docs/TAGS.md.tmp

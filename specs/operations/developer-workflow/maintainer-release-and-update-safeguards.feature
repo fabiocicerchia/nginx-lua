@@ -15,7 +15,7 @@ Feature: Safe updates and releases
 
   @id:operations.developer-workflow.002 @rule:build.entrypoints.require-tagged-upstream @inferred @source:Makefile#pull-nginx-entrypoints
   Scenario: Entrypoints are only taken from a tagged upstream release
-    Given the latest upstream nginx tag has no release page
+    Given upstream has no tagged release for the nginx mainline version the project builds
     When the maintainer runs make pull-nginx-entrypoints
     Then the output shows "Refusing to fall back to master."
     And the command exits with a failure

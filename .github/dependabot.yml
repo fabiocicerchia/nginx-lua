@@ -4,6 +4,82 @@
 
 version: 2
 updates:
+  # ----------------------------------------------------------------------------
+  # What the images are built from.
+  #
+  # nginx, the base images and the nginx/Lua modules are pinned in the manifests
+  # under deps/ (see deps/README.md). Dependabot raises a version there, and
+  # .github/workflows/dependency-sync.yml regenerates everything derived from
+  # it (supported_versions, src/.env.dist, nginx/**, README, docs/TAGS.md,
+  # fossa-deps.yml) on the same pull request.
+  # ----------------------------------------------------------------------------
+
+  # nginx mainline. Dependabot never proposes a tag newer than `nginx:latest`,
+  # which is the mainline release, so this entry needs no ignore rule.
+  - package-ecosystem: "docker"
+    directory: "/deps/nginx-mainline"
+    schedule:
+      interval: "daily"
+    commit-message:
+      prefix: "deps"
+
+  # nginx stable: even minor versions. Mainline releases are newer and carry
+  # the same kind of tag, so each odd minor has to be ignored by name. When the
+  # list runs out, bin/generate-supported-versions.py refuses the mainline tag
+  # and says to extend it.
+  - package-ecosystem: "docker"
+    directory: "/deps/nginx-stable"
+    schedule:
+      interval: "daily"
+    commit-message:
+      prefix: "deps"
+    ignore:
+      - dependency-name: "nginx"
+        versions:
+          - ">= 1.31, < 1.32"
+          - ">= 1.33, < 1.34"
+          - ">= 1.35, < 1.36"
+          - ">= 1.37, < 1.38"
+          - ">= 1.39, < 1.40"
+          - ">= 1.41, < 1.42"
+          - ">= 1.43, < 1.44"
+          - ">= 1.45, < 1.46"
+          - ">= 1.47, < 1.48"
+          - ">= 1.49, < 1.50"
+
+  # Base images, in one pull request. AlmaLinux gets its own: its date-stamped
+  # tags are the hardest for Dependabot to rank (see deps/README.md), and a
+  # proposal the generators refuse should not hold the other five back.
+  - package-ecosystem: "docker"
+    directory: "/deps/distros"
+    schedule:
+      interval: "daily"
+    commit-message:
+      prefix: "deps"
+    groups:
+      distros:
+        patterns: ["*"]
+        exclude-patterns: ["almalinux"]
+
+  # nginx modules and Lua libraries. deps/modules/modules.yml is shaped like a
+  # composite action so that this ecosystem can follow GitHub tags and commits;
+  # the default "github_actions" label would be misleading on these.
+  - package-ecosystem: "github-actions"
+    directory: "/deps/modules"
+    schedule:
+      interval: "daily"
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "deps"
+    groups:
+      modules:
+        patterns: ["*"]
+
+  # ----------------------------------------------------------------------------
+  # Tooling around the build.
+  # ----------------------------------------------------------------------------
+
   - package-ecosystem: "docker"
     directory: "/"
     schedule:

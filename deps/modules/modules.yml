@@ -1,0 +1,63 @@
+# Upstream nginx modules and Lua libraries compiled into the image.
+#
+# Dependabot has no ecosystem for "a GitHub repository at a tag", so this file
+# borrows the shape of a composite action: the github-actions updater reads
+# every `uses: owner/repo@ref` under `runs.steps`, raises a tag to the newest
+# release and a commit to the head of its branch. Nothing ever runs this file.
+# bin/generate-deps-env.py turns the refs into src/.env.dist, where the SHA256
+# of each source archive is pinned next to its version.
+#
+# One `- uses:` line per repository listed in bin/deps_manifest.py.
+# See deps/README.md before adding or removing an entry.
+
+name: nginx-lua module pins
+description: Version manifest maintained by Dependabot. Never executed.
+
+runs:
+  using: composite
+  steps:
+    # nginx modules
+    - uses: vision5/ngx_devel_kit@v0.3.4
+    - uses: nginx/njs@1.0.2
+    - uses: leev/ngx_http_geoip2_module@3.4
+    - uses: openresty/headers-more-nginx-module@v0.42
+    - uses: openresty/set-misc-nginx-module@v0.34
+    - uses: openresty/echo-nginx-module@v0.66
+    - uses: openresty/lua-upstream-nginx-module@v0.08
+
+    # Lua runtime
+    - uses: openresty/luajit2@v2.1-20261117
+    - uses: luarocks/luarocks@v3.13.0
+
+    # lua-resty-core loads only against one exact lua-nginx-module version and
+    # one exact stream-lua-nginx-module API version, so these three lines are
+    # inputs to bin/generate-deps-env.py and not always what ships:
+    #   - the first two record the newest *stable* tag of each repository; the
+    #     generator ships a verified release candidate instead for as long as
+    #     the stable tags are behind it;
+    #   - the stream module ships at this commit while its API version is the
+    #     one lua-resty-core wants, otherwise at the last commit that had it.
+    - uses: openresty/lua-resty-core@v0.1.32
+    - uses: openresty/lua-nginx-module@v0.10.31
+    - uses: openresty/stream-lua-nginx-module@717ca8b06b00aeaa84792732b7f63368a39abdb3
+
+    # Lua libraries
+    - uses: openresty/lua-resty-lrucache@v0.15
+    - uses: openresty/lua-resty-dns@v0.24
+    - uses: openresty/lua-resty-memcached@v0.18
+    - uses: openresty/lua-resty-mysql@v0.31
+    - uses: openresty/lua-resty-redis@v0.34
+    - uses: openresty/lua-resty-shell@v0.03
+    - uses: openresty/lua-resty-signal@v0.05
+    - uses: openresty/lua-tablepool@v0.03
+    - uses: openresty/lua-resty-upstream-healthcheck@v0.10
+    - uses: openresty/lua-resty-websocket@v0.16
+    - uses: openresty/lua-resty-limit-traffic@v0.09
+    - uses: openresty/lua-resty-upload@v0.11
+    - uses: openresty/lua-resty-lock@v0.10
+    - uses: openresty/lua-resty-balancer@v0.05
+    - uses: openresty/lua-resty-string@v0.19
+    - uses: knyar/nginx-lua-prometheus@0.20260912
+
+    # Follows the default branch, pinned to a commit.
+    - uses: cloudflare/lua-resty-cookie@f418d77082eaef48331302e84330488fdc810ef4
