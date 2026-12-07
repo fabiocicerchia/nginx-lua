@@ -116,8 +116,8 @@ remote-dependencies:
 
 # https://github.com/openresty/stream-lua-nginx-module/commits/master
 - name: stream-lua-nginx-module
-  url: "https://github.com/openresty/stream-lua-nginx-module/archive/717ca8b06b00aeaa84792732b7f63368a39abdb3.tar.gz"
-  version: "717ca8b06b00aeaa84792732b7f63368a39abdb3"
+  url: "https://github.com/openresty/stream-lua-nginx-module/archive/925b2fbcb02e2274d94f4a5e6d834b4f027f8b0f.tar.gz"
+  version: "925b2fbcb02e2274d94f4a5e6d834b4f027f8b0f"
 
 # https://github.com/openresty/lua-resty-limit-traffic/tags
 - name: lua-resty-limit-traffic

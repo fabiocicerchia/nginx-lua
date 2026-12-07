@@ -193,7 +193,7 @@ ENV VER_ECHO_NGINX=$VER_ECHO_NGINX
 
 # stream-lua-nginx-module
 # https://github.com/openresty/stream-lua-nginx-module
-ARG VER_OPENRESTY_STREAMLUA=717ca8b06b00aeaa84792732b7f63368a39abdb3
+ARG VER_OPENRESTY_STREAMLUA=925b2fbcb02e2274d94f4a5e6d834b4f027f8b0f
 ENV VER_OPENRESTY_STREAMLUA=$VER_OPENRESTY_STREAMLUA
 
 # lua-resty-limit-traffic
