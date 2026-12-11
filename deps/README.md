@@ -18,12 +18,12 @@ None of these files is ever built or executed. They exist because Dependabot onl
    - `supported_versions`, from the three `Dockerfile` manifests;
    - `src/.env.dist`, from `modules/modules.yml`, with the SHA256 of every source archive;
    - the `nginx/<version>/<distro>/<release>/` tree, the tag lists in `README.md` and `docs/TAGS.md`, and `fossa-deps.yml`;
-   - the upstream entrypoint scripts in `src/`, taken from the `nginx/docker-nginx` tag of the mainline version.
+   - the upstream entrypoint scripts in `src/`, taken from the newest `nginx/docker-nginx` tag.
 
    Before pushing, it checks that every base image in `supported_versions` exists for `amd64` and `arm64v8` on Docker Hub, and runs the unit tests in `bin/`. The generators run in a job whose token can only read; a second job checks that the result only touches the generated files and pushes it.
 3. CircleCI builds and tests the branch. Review and merge it like any other pull request.
 
-The generated files depend only on the manifests and on the templates in `src/` and `bin/templates/`, so running `make auto-update` twice gives the same result. The one exception is described under [the lua-resty-core trio](#the-lua-resty-core-trio).
+The generated files depend only on the manifests and on the templates in `src/` and `bin/templates/`, so running `make auto-update` twice gives the same result. The exceptions are the entrypoint scripts, which follow the newest `nginx/docker-nginx` tag, and the case described under [the lua-resty-core trio](#the-lua-resty-core-trio).
 
 ### Checksums
 

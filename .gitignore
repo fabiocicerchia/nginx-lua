@@ -205,6 +205,5 @@ cosign.key
 
 dist
 
-# Left behind when a generator fails part-way (see generate-deps-env and update-tags in the Makefile)
+# Left behind when bin/generate-deps-env.py fails (see generate-deps-env in the Makefile)
 src/.env.dist.tmp
-docs/TAGS.md.tmp

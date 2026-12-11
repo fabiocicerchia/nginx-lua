@@ -13,7 +13,6 @@ Dockerfile @fabiocicerchia
 src/Dockerfile.* @fabiocicerchia
 src/Makefile @fabiocicerchia
 bin/ @fabiocicerchia
-deps/ @fabiocicerchia
 
 # Security-sensitive files
 SECURITY.md @fabiocicerchia

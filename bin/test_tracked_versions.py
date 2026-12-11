@@ -416,44 +416,13 @@ class StreamLuaLookupTest(unittest.TestCase):
     def test_parent_of_the_commit_that_bumped_the_version(self):
         self.assertEqual(self.lookup([("c3", 21, "p3"), ("c2", 20, "p2"), ("c1", 19, "p1")], 20), "p3")
 
-    def test_header_edited_again_after_the_bump(self):
-        # c4 touches the header without changing the version: its parent is
-        # already at 21, so the answer is still the parent of the bump, c3.
-        history = [("c4", 21, "p4"), ("c3", 21, "p3"), ("c2", 20, "p2")]
-        self.assertEqual(self.lookup(history, 20), "p3")
-
-    def test_version_that_skips_a_number(self):
-        self.assertEqual(self.lookup([("c3", 22, "p3"), ("c2", 20, "p2")], 20), "p3")
-
-    def test_unknown_version_stops_the_run(self):
+    def test_no_commit_bumping_past_the_version_stops_the_run(self):
         with self.assertRaisesRegex(RuntimeError, "Could not find"):
-            self.lookup([("c2", 20, "p2"), ("c1", 19, "p1")], 18)
+            self.lookup([("c2", 20, "p2"), ("c1", 19, "p1")], 17)
 
 
-class GitHubTokenTest(unittest.TestCase):
-    """The token is for the API rate limit: it must not reach any other host."""
-
-    def opened_request(self, url):
-        with mock.patch.dict(deps_env.os.environ, {"GITHUB_TOKEN": "secret"}), \
-             mock.patch.object(deps_env.urllib.request, "urlopen") as urlopen:
-            deps_env._open(url, timeout=1)
-        return urlopen.call_args.args[0]
-
-    def test_token_is_sent_to_the_api_as_an_unredirected_header(self):
-        request = self.opened_request("https://api.github.com/repos/o/r/commits")
-        self.assertEqual(request.unredirected_hdrs, {"Authorization": "Bearer secret"})
-        self.assertNotIn("Authorization", request.headers)
-
-    def test_token_is_not_sent_anywhere_else(self):
-        for url in (
-            "https://raw.githubusercontent.com/o/r/main/f",
-            "https://github.com/o/r/archive/v1.tar.gz",
-            "https://api.github.com.example.org/repos/o/r",
-        ):
-            with self.subTest(url=url):
-                request = self.opened_request(url)
-                self.assertEqual(request.unredirected_hdrs, {})
-                self.assertNotIn("Authorization", request.headers)
+class HttpsOnlyTest(unittest.TestCase):
+    """urllib opens file:// and plain http too; the generator must not."""
 
     def test_plain_http_is_refused(self):
         with self.assertRaises(ValueError):

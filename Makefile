@@ -40,8 +40,7 @@ TAG_VER=$(shell date +'v1.%Y%m%d.%H%M%S')
 
 SUPPORTED_NGINX_VER_MAINLINE=$(shell cat supported_versions | grep nginx_mainline | cut -d= -f2)
 SUPPORTED_NGINX_VER_STABLE=$(shell cat supported_versions | grep nginx_stable | cut -d= -f2)
-# The nginx/docker-nginx tag the entrypoint scripts are taken from: the mainline version this project builds.
-UPSTREAM_NGINX_VER_MAINLINE=$(SUPPORTED_NGINX_VER_MAINLINE)
+UPSTREAM_NGINX_VER_MAINLINE=$(shell curl -s https://api.github.com/repos/nginx/docker-nginx/tags | grep '"name"' | head -n 1 | cut -d '"' -f 4)
 
 amd64_distros=$(addprefix amd64-, $(DISTROS))
 arm64_distros=$(addprefix arm64-, $(DISTROS))
@@ -249,9 +248,7 @@ $(packagetest_targets_arm64): ## testing the system package in arm64/v8 arch
 ################################################################################
 ##@ UTILITIES
 ################################################################################
-# Versions are chosen in deps/, by Dependabot or by hand. This target rebuilds every file derived from them;
-# .github/workflows/dependency-sync.yml runs it on Dependabot's pull requests.
-auto-update: generate-supported-versions pull-nginx-entrypoints generate-deps-env generate-dockerfiles generate-fossa-deps update-readme update-tags ## regenerate supported versions, dockerfiles, fossa deps and tags from the versions tracked in deps/
+auto-update: generate-supported-versions pull-nginx-entrypoints generate-deps-env generate-dockerfiles generate-fossa-deps update-readme update-tags ## auto update supported versions, dockerfiles, fossa deps and tags
 
 .setup_gitrepo:
 	git config user.name "$(GH_USERNAME)"
@@ -301,14 +298,14 @@ release: ## create a github release per nginx track (stable + mainline), each ta
 		rm -rf dist; \
 	done
 
-generate-supported-versions: ## generate supported_versions file from deps/
+generate-supported-versions: ## generate supported_versions file
 	./bin/generate-supported-versions.py
 
 generate-dockerfiles: ## generate all dockerfiles
 	./bin/generate-dockerfiles.py
 
-generate-deps-env: ## generate .env for dependencies from deps/modules/modules.yml
-	@# Written to a temporary file first: a pipe into the target would hide a generator failure and truncate the file.
+generate-deps-env: ## generate .env for dependencies
+	@# Not piped into the target: tee would empty src/.env.dist before the generator reads the hashes pinned in it.
 	./bin/generate-deps-env.py > ./src/.env.dist.tmp
 	mv ./src/.env.dist.tmp ./src/.env.dist
 
@@ -350,8 +347,7 @@ generate-metadata: ## generate metadata for all OS docker images
 	echo $(DISTROS) | xargs -n1 $(META_CMD)
 
 update-tags: ## update docker tags file
-	./bin/generate_tags.py > docs/TAGS.md.tmp
-	mv docs/TAGS.md.tmp docs/TAGS.md
+	./bin/generate_tags.py | tee docs/TAGS.md
 
 update-readme: ## update supported docker tags in readme
 	./bin/update-readme.sh

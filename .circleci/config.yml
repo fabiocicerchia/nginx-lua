@@ -28,8 +28,6 @@ workflows:
               only:
                 - main
     jobs:
-      # Dependency updates used to start here ("Nightly Update"). Dependabot
-      # opens them now: see .github/dependabot.yml and deps/README.md.
       - Verify Published Signatures
 
   builds:

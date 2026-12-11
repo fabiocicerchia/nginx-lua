@@ -109,11 +109,11 @@ PACKAGE
   package-test-arm64-ubuntu                           testing the system package in arm64/v8 arch
 
 UTILITIES
-  auto-update                                         regenerate supported versions, dockerfiles, fossa deps and tags from the versions tracked in deps/
+  auto-update                                         auto update supported versions, dockerfiles and tags
   release                                             create a github release
-  generate-supported-versions                         generate supported_versions file from deps/
+  generate-supported-versions                         generate supported_versions file
   generate-dockerfiles                                generate all dockerfiles
-  generate-deps-env                                   generate .env for dependencies from deps/modules/modules.yml
+  generate-deps-env                                   generate .env for dependencies
   pull-nginx-entrypoints                              retrieves the official entrypoint files
   generate-metadata                                   generate metadata for all OS docker images
   update-tags                                         update docker tags file

@@ -20,14 +20,11 @@ The file is printed to standard output; progress and warnings go to standard
 error. Standard library only, so it runs on a bare Python.
 """
 
-import functools
 import hashlib
 import json
 import os
 import re
 import sys
-import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -48,20 +45,10 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 def _open(url, timeout):
-    """Open an HTTPS URL, authenticating GitHub API calls when a token is available.
-
-    GITHUB_TOKEN (or GH_TOKEN) only raises the API rate limit: everything read
-    here is public. It is sent to api.github.com alone, as an unredirected
-    header so that it never follows a redirect to another host.
-    """
+    """Open an HTTPS URL (urllib would also open file:// and other schemes)."""
     if not url.startswith("https://"):
         raise ValueError(f"Refusing to fetch a non-HTTPS URL: {url}")
-
-    request = urllib.request.Request(url)
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token and url.startswith(f"{GITHUB_API}/"):
-        request.add_unredirected_header("Authorization", f"Bearer {token}")
-    return urllib.request.urlopen(request, timeout=timeout)  # nosec B310 - https only, checked above
+    return urllib.request.urlopen(url, timeout=timeout)  # nosec B310 - https only, checked above
 
 
 def fetch_text(url, timeout=30):
@@ -75,26 +62,20 @@ def fetch_json(url, params, timeout=30):
     return json.loads(fetch_text(f"{url}?{urllib.parse.urlencode(params)}", timeout))
 
 
-def compute_sha256(url, attempts=3):
+def compute_sha256(url):
     """Download a file and compute its SHA256 hash. Returns 'RECOMPUTE_REQUIRED' on failure."""
-    for attempt in range(1, attempts + 1):
-        try:
-            h = hashlib.sha256()
-            with _open(url, timeout=60) as resp:
-                for chunk in iter(lambda: resp.read(65536), b""):
-                    h.update(chunk)
-            return h.hexdigest()
-        except Exception as e:
-            print(
-                f"WARNING: Could not download {url} for SHA256 computation: {e}",
-                file=sys.stderr,
-            )
-            # A 4xx will not get better: the archive is not there.
-            gone = isinstance(e, urllib.error.HTTPError) and e.code < 500
-            if gone or attempt == attempts:
-                break
-            time.sleep(2 * attempt)
-    return "RECOMPUTE_REQUIRED"
+    try:
+        h = hashlib.sha256()
+        with _open(url, timeout=60) as resp:
+            for chunk in iter(lambda: resp.read(8192), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except Exception as e:
+        print(
+            f"WARNING: Could not download {url} for SHA256 computation: {e}",
+            file=sys.stderr,
+        )
+        return "RECOMPUTE_REQUIRED"
 
 
 def read_pinned_hashes(path=PINNED_ENV_FILE):
@@ -148,7 +129,6 @@ def version_tuple(ver):
     return tuple(int(part) for part in match.group(1).split("."))
 
 
-@functools.lru_cache(maxsize=None)
 def get_resty_core_base_lua(tag):
     """Return (url, source) of resty/core/base.lua at lua-resty-core <tag>."""
     url = f"{GITHUB_RAW}/openresty/lua-resty-core/v{tag}/lib/resty/core/base.lua"
@@ -251,42 +231,34 @@ def get_stream_lua_commit_for_api_version(required_version):
 
     The module bumps src/api/ngx_stream_lua_api.h's #define in its own commits
     (e.g. "bumped api version to 18"), so the commit tracking the *latest*
-    fixes at our required version is the parent of whichever commit moves the
-    define away from it. Auto-tracking the latest commit on the default branch
-    (as for other is_commit deps) desyncs from whatever ngx_stream_lua_version
-    lua-resty-core actually requires - this is the stream-subsystem equivalent
-    of get_resty_core_required_lua_module().
+    fixes at our required version is the parent of whichever commit bumps the
+    define to required_version + 1. Auto-tracking the latest commit on the
+    default branch (as for other is_commit deps) desyncs from whatever
+    ngx_stream_lua_version lua-resty-core actually requires - this is the
+    stream-subsystem equivalent of get_resty_core_required_lua_module().
     """
-    # Commits that touched the header, newest first.
     header_commits = fetch_json(
         f"{GITHUB_API}/repos/{STREAM_LUA_REPO}/commits",
         {"path": STREAM_LUA_API_HEADER, "per_page": 100},
     )
 
-    # Walk back to the newest header commit still at the required version. The
-    # header commit after it is the one that changed the version, so its parent
-    # is the last commit that can ship. (Not "the parent of a commit at
-    # required_version + 1": the header can be edited again after a bump.)
-    following = None
+    # If the most recent commit on ngx_stream_lua_api.h is at the required
+    # version, fetch the latest commit on the default branch to include any
+    # other bugfixes, security patches, etc.
+    if header_commits and get_stream_lua_api_version_at(header_commits[0]["sha"]) == required_version:
+        return get_latest_commit(f"https://github.com/{STREAM_LUA_REPO}")
+
     for commit in header_commits:
-        if get_stream_lua_api_version_at(commit["sha"]) == required_version:
-            if following is None:
-                # Still the current API version: take the latest commit on the
-                # default branch to include any other bugfixes, security
-                # patches, etc.
-                return get_latest_commit(f"https://github.com/{STREAM_LUA_REPO}")
-            parents = following.get("parents", [])
+        sha = commit["sha"]
+        if get_stream_lua_api_version_at(sha) == required_version + 1:
+            parents = commit.get("parents", [])
             if not parents:
-                raise RuntimeError(
-                    f"Commit {following['sha']} moving ngx_stream_lua_version away "
-                    f"from {required_version} has no parent"
-                )
+                raise RuntimeError(f"Commit {sha} bumping to {required_version + 1} has no parent")
             return parents[0]["sha"]
-        following = commit
 
     raise RuntimeError(
-        f"Could not find a stream-lua-nginx-module commit at ngx_stream_lua_version "
-        f"{required_version} in the history of {STREAM_LUA_API_HEADER}"
+        f"Could not find the commit bumping ngx_stream_lua_version to "
+        f"{required_version + 1} (needed to pin the commit before it)"
     )
 
 
@@ -405,7 +377,7 @@ def main():
     )
 
     for name, tarball_pattern in deps:
-        print(f"Resolving version for {name}...", file=sys.stderr)
+        print(f"Fetching version for {name}...", file=sys.stderr)
         if name == "lua_resty_core":
             # NOT the tracked tag: that is the newest stable one and would
             # emit 0.1.32 while lua_nginx_module below is derived from
