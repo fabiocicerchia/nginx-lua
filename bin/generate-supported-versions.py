@@ -1,38 +1,35 @@
 #!/usr/bin/env python3
 """
-Write supported_versions from the image versions tracked under deps/.
-
-The nginx and base image versions this project builds are chosen in three
-Dockerfile-shaped manifests that Dependabot keeps current:
+Write supported_versions from the versions tracked in deps/ (kept current by Dependabot):
 
     deps/nginx-mainline/Dockerfile   -> nginx_mainline
     deps/nginx-stable/Dockerfile     -> nginx_stable
     deps/distros/Dockerfile          -> one line per distribution
-
-This script copies them into supported_versions, the file the Makefile, the CI
-configuration and the other bin/ scripts read. It makes no network request:
-the same manifests always give the same file.
 """
 
-import sys
+import re
+from pathlib import Path
 
-from tracked_versions import REPO_ROOT, ManifestError, supported_versions
+REPO_ROOT = Path(__file__).resolve().parent.parent
+FROM_LINE = re.compile(r"^FROM\s+([^:\s]+):(\S+)", re.MULTILINE)
 
-SUPPORTED_VERSIONS_FILE = REPO_ROOT / "supported_versions"
+
+def image_tags(manifest):
+    """Return {image: tag} for the FROM lines of deps/<manifest>/Dockerfile."""
+    return dict(FROM_LINE.findall((REPO_ROOT / "deps" / manifest / "Dockerfile").read_text()))
 
 
 def main():
-    """Regenerate supported_versions, leaving it untouched if a manifest is rejected."""
-    try:
-        versions = supported_versions()
-    except ManifestError as error:
-        print(f"ERROR: {error}", file=sys.stderr)
-        print(f"{SUPPORTED_VERSIONS_FILE.name} was left unchanged.", file=sys.stderr)
-        sys.exit(1)
+    versions = {
+        "nginx_mainline": image_tags("nginx-mainline")["nginx"],
+        "nginx_stable": image_tags("nginx-stable")["nginx"],
+        **image_tags("distros"),
+    }
+    # The images are built on almalinux:<release>-<date>; deps/ follows its "-minimal-" twin.
+    versions["almalinux"] = versions["almalinux"].replace("-minimal-", "-")
 
     content = "".join(f"{name}={version}\n" for name, version in versions.items())
-    SUPPORTED_VERSIONS_FILE.write_text(content, encoding="utf-8")
-
+    (REPO_ROOT / "supported_versions").write_text(content)
     print("Generated supported versions:")
     print(content)
 

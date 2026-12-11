@@ -1,15 +1,6 @@
-# Upstream nginx modules and Lua libraries compiled into the image.
-#
-# Dependabot has no ecosystem for "a GitHub repository at a tag", so this file
-# borrows the shape of a composite action: the github-actions updater reads
-# every `uses: owner/repo@ref` under `runs.steps`, raises a tag to the newest
-# release and a commit to the head of its branch. Nothing ever runs this file.
-# bin/generate-deps-env.py turns the refs into src/.env.dist, where the SHA256
-# of each source archive is pinned next to its version.
-#
-# One `- uses:` line per repository listed in bin/deps_manifest.py.
-# See deps/README.md before adding or removing an entry.
-
+# Version manifest, never run: shaped like a composite action so that Dependabot's
+# github-actions updater raises these refs; bin/generate-deps-env.py turns them into src/.env.dist.
+# One `- uses:` line per repository in bin/deps_manifest.py.
 name: nginx-lua module pins
 description: Version manifest maintained by Dependabot. Never executed.
 
@@ -29,14 +20,8 @@ runs:
     - uses: openresty/luajit2@v2.1-20261117
     - uses: luarocks/luarocks@v3.13.0
 
-    # lua-resty-core loads only against one exact lua-nginx-module version and
-    # one exact stream-lua-nginx-module API version, so these three lines are
-    # inputs to bin/generate-deps-env.py and not always what ships:
-    #   - the first two record the newest *stable* tag of each repository; the
-    #     generator ships a verified release candidate instead for as long as
-    #     the stable tags are behind it;
-    #   - the stream module ships at this commit while its API version is the
-    #     one lua-resty-core wants, otherwise at the last commit that had it.
+    # bin/generate-deps-env.py derives the shipped versions of these three
+    # from what lua-resty-core requires; the stream module line only triggers updates.
     - uses: openresty/lua-resty-core@v0.1.32
     - uses: openresty/lua-nginx-module@v0.10.31
     - uses: openresty/stream-lua-nginx-module@93ba25b6bd62e0154312b55d39474accd617f94f
@@ -59,5 +44,4 @@ runs:
     - uses: openresty/lua-resty-string@v0.19
     - uses: knyar/nginx-lua-prometheus@0.20260912
 
-    # Follows the default branch, pinned to a commit.
     - uses: cloudflare/lua-resty-cookie@f418d77082eaef48331302e84330488fdc810ef4

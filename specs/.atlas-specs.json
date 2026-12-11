@@ -148,10 +148,10 @@
     "source": "Makefile#qemu"
    },
    {
-    "candidate": "auto-commit-metadata PR creation",
+    "candidate": "auto-update-and-commit / auto-commit-metadata PR creation",
     "covered_by": "",
     "reason": "TECH_INFRA",
-    "source": "Makefile#auto-commit-metadata"
+    "source": "Makefile#auto-update-and-commit"
    },
    {
     "candidate": "generate-* , update-tags, update-readme targets",

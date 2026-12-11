@@ -1,30 +1,5 @@
-# Finishes the pull requests Dependabot opens against deps/.
-#
-# Dependabot can raise a version in a manifest. It cannot compute the SHA256 of
-# a source archive, keep lua-resty-core and lua-nginx-module on matching
-# versions, or regenerate the Dockerfile tree and the docs that follow from a
-# version. The project's own generators do that: this workflow runs them
-# (`make auto-update`) on Dependabot's branch and pushes the result as one more
-# commit, so what gets reviewed, built by CircleCI and merged is complete.
-#
-# The steps themselves are in bin/dependency-sync.sh. Two jobs, so that the
-# token able to write to the repository never meets the generators:
-#   - sync runs `make auto-update`, the unit tests and the base image
-#     check with a read-only token, and hands the result over as a patch;
-#   - push applies that patch, after checking it only touches the files the
-#     generators own, and pushes it. It runs no code from the branch: its copy
-#     of bin/dependency-sync.sh comes from the base branch.
-#
-# The pushed commit carries "[dependabot skip]", which tells Dependabot it may
-# discard that commit when it rebases or updates its pull request. Every time
-# it does, this workflow runs again on the new branch head.
-#
-# A commit pushed with the workflow token does not start other workflows, so
-# CodeQL, the unit tests and the other GitHub Actions checks would not run on
-# it. If the Dependabot secrets DEPS_SYNC_APP_CLIENT_ID and
-# DEPS_SYNC_APP_PRIVATE_KEY are set (a GitHub App with "Contents: read and
-# write" on this repository), the push is made with that App's token instead
-# and the checks run as usual. See deps/README.md.
+# On Dependabot's pull requests against deps/, regenerates every file derived from
+# those versions and pushes it to the branch (see bin/dependency-sync.sh).
 
 name: dependency-sync
 
@@ -33,101 +8,15 @@ on:
     paths: ["deps/**"]
 
 permissions:
-  contents: read
-
-concurrency:
-  group: dependency-sync-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  contents: write
 
 jobs:
   sync:
-    name: regenerate derived files
-    # Dependabot's own branches only. Anyone else changing deps/ runs
-    # `make auto-update` and commits the result: nobody's branch is rewritten
-    # behind their back. The author is checked, not the actor, because the
-    # actor is whoever pushed last.
-    if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    outputs:
-      changed: ${{ steps.patch.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The branch head, not the merge commit a pull_request run gets by
-          # default: the patch is applied on top of exactly this commit.
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
+          ref: ${{ github.head_ref }}
 
-      - name: Regenerate everything derived from deps/
-        run: bin/dependency-sync.sh regenerate
-
-      - name: Check that every base image exists for both architectures
-        run: bin/dependency-sync.sh check-base-images
-
-      - name: Run the unit tests on the regenerated files
-        run: bin/dependency-sync.sh test
-
-      - name: Package the result as a patch
-        id: patch
-        run: bin/dependency-sync.sh package "$RUNNER_TEMP/sync/sync.patch"
-
-      - if: steps.patch.outputs.changed == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dependency-sync-patch
-          path: ${{ runner.temp }}/sync/sync.patch
-          if-no-files-found: error
-          retention-days: 1
-
-  push:
-    name: push the regenerated files
-    needs: sync
-    if: needs.sync.outputs.changed == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write # pushes the regenerated files to Dependabot's branch
-    env:
-      HAS_APP: ${{ secrets.DEPS_SYNC_APP_CLIENT_ID != '' && secrets.DEPS_SYNC_APP_PRIVATE_KEY != '' }}
-    steps:
-      - name: Mint a GitHub App token (optional, lets the other checks run)
-        id: app-token
-        if: env.HAS_APP == 'true'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ secrets.DEPS_SYNC_APP_CLIENT_ID }}
-          private-key: ${{ secrets.DEPS_SYNC_APP_PRIVATE_KEY }}
-          permission-contents: write
-
-      - name: Check out the commit the patch was built on
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: branch
-          persist-credentials: false # the token goes to the one `git push` and nowhere else
-
-      - name: Take bin/dependency-sync.sh from the base branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
-          sparse-checkout: bin/dependency-sync.sh
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dependency-sync-patch
-          path: ${{ runner.temp }}/sync
-
-      - name: Apply, commit and push the result
-        working-directory: branch
-        env:
-          PUSH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        run: bash ../base/bin/dependency-sync.sh push "$RUNNER_TEMP/sync/sync.patch" "$HEAD_REF"
+      - run: bin/dependency-sync.sh

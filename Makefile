@@ -255,6 +255,22 @@ auto-update: generate-supported-versions pull-nginx-entrypoints generate-deps-en
 	git config user.email "$(GH_USERNAME)@users.noreply.github.com"
 	git remote set-url --push origin "https://x-access-token:${GITHUB_TOKEN}@github.com/$(GH_USERNAME)/nginx-lua.git"
 
+auto-update-and-commit: .setup_gitrepo auto-update
+	git add supported_versions nginx/ src/ docs/TAGS.md README.md fossa-deps.yml || true; \
+	CHANGES=$$(git status --porcelain | wc -l | tr -d ' '); \
+	if [ "$$CHANGES" = "0" ]; then \
+		exit 1; \
+	fi; \
+	BRANCH_NAME="auto-update/$$(date +%Y%m%d-%H%M%S)"; \
+	git checkout -b "$$BRANCH_NAME"; \
+	git commit -m "Automated updates"; \
+	git push -u origin "$$BRANCH_NAME"; \
+	gh pr create \
+		--title "Automated dependency updates" \
+		--body "Automated PR created by CI pipeline.$$'\n\n'This PR contains updated supported versions, Dockerfiles, tags, and README." \
+		--base main \
+		--head "$$BRANCH_NAME"
+
 auto-commit-metadata: .setup_gitrepo generate-metadata
 	git add docs/metadata/ || true; \
 	CHANGES=$$(git status --porcelain | wc -l | tr -d ' '); \
@@ -305,9 +321,7 @@ generate-dockerfiles: ## generate all dockerfiles
 	./bin/generate-dockerfiles.py
 
 generate-deps-env: ## generate .env for dependencies
-	@# Not piped into the target: tee would empty src/.env.dist before the generator reads the hashes pinned in it.
-	./bin/generate-deps-env.py > ./src/.env.dist.tmp
-	mv ./src/.env.dist.tmp ./src/.env.dist
+	./bin/generate-deps-env.py | tee ./src/.env.dist
 
 generate-fossa-deps: ## regenerate fossa-deps.yml from src/.env.dist
 	./bin/generate-fossa-deps.py
