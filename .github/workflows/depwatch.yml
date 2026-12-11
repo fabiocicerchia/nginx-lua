@@ -1,0 +1,53 @@
+# Managed centrally — edit the shared config, not this copy.
+#
+# FC-GEN-009 — runtime and language versions inside their support window, no
+# deprecated APIs — had nothing enforcing it. It is also the gap behind the Go
+# CVEs that shipped: those workflows used `go-version: stable`, so only the
+# `toolchain` directive was ever exposed and nothing watched the pin.
+#
+# The **ratchet**, not an absolute budget. `max-libyears` on a repo that is
+# already behind is either set high enough never to fire, or low enough that
+# every pull request is red for debt it did not create. `max-libyears-increase:
+# 0` gates from day one: whatever the total is, do not make it worse. The
+# ratchet needs a base ref, so it gates pull requests and reports itself skipped
+# on schedule and dispatch.
+#
+# Gate on drift, report viability. Drift is arithmetic over published release
+# dates; viability is a weighted read of maintainer signals. Do not set
+# `max-replace` as a merge gate.
+name: depwatch
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: depwatch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      # Default depth 1, deliberately. The ratchet does measure the base branch,
+      # but the action fetches that ref itself (`--depth=1`) rather than asking
+      # every caller for `fetch-depth: 0` and producing a meaningless diff when
+      # they forget. A full-history clone here would buy nothing and cost a
+      # download proportional to the repo's age.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # One step per manifest — the action takes one. Swap `manifest` for this
+      # repo's own: go.mod, pyproject.toml, package.json, .terraform.lock.hcl.
+      #
+      # Skips only in the template, which ships no manifest. check-drift.sh is
+      # template-only. Step level, not job level: hashFiles needs the checkout.
+      - uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
+        if: hashFiles('check-drift.sh') == ''
+        with:
+          manifest: package.json
+          max-libyears-increase: 0

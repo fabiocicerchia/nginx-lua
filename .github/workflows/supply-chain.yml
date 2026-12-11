@@ -1,0 +1,42 @@
+# Managed centrally — edit the shared config, not this copy.
+#
+# Fails when something locked here looks wrong, whoever or whatever put it there:
+# a version that is known-malicious (OpenSSF MAL-*) or vulnerable, younger than
+# the 7-day cooldown Dependabot keeps, or yanked from its registry since. The
+# logic lives in the skeleton's supply-chain action; this file only says when.
+#
+# In the skeleton the step points at `./.github/actions/supply-chain`, so a pull
+# request here tests the action it changes. sync-fleet.sh rewrites it to the
+# latest release's SHA on the way out, and Dependabot keeps it moving from there.
+#
+# Daily as well as on pull requests: a pin that passed last week fails today if
+# its release has since been yanked, and that is exactly when you want to know.
+name: supply-chain
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lockfiles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # Template-only, like ci.yml's guard: check-drift.sh exists only in the
+      # skeleton, so in a fleet repo this is skipped and the action is not here.
+      - if: hashFiles('check-drift.sh') != ''
+        run: python3 .github/actions/supply-chain/test_lock_age.py
+
+      - uses: fabiocicerchia/repo-skeleton/.github/actions/supply-chain@1ade517c0a6079a0309c606c036c95859d1ecc41  # v1.4.0

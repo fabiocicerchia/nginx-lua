@@ -1,0 +1,85 @@
+# Managed centrally — edit the shared config, not this copy.
+name: security
+
+on:
+  # No push trigger: the pull request already ran this on the identical
+  # tree. What a merge cannot tell you, the schedule below can.
+  pull_request:
+  schedule:
+    - cron: "27 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  pull-requests: read # gitleaks reads PR commits
+  contents: read
+  security-events: write # upload the trivy SARIF to code scanning
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e  # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: osv-scanner
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932  # v2.7.1
+        continue-on-error: true
+        with:
+          scan-args: |-
+            --recursive
+            ./
+
+      - name: trivy filesystem
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: sarif
+          output: trivy.sarif
+          # Required with `format: sarif` — the action otherwise ignores
+          # `severity` ("Building SARIF report with all severities") and the
+          # LOW/MEDIUM findings then trip exit-code below.
+          limit-severities-for-sarif: true
+          # Still fails the job — the SARIF upload below is additional, not a
+          # replacement, so a finding is both red here and listed in the tab.
+          exit-code: "1"
+
+      # `always()` so findings still publish on the run they failed. Private
+      # repos skip it: code scanning needs Advanced Security and 403s there.
+      - name: upload trivy SARIF
+        if: always() && !github.event.repository.private
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          sarif_file: trivy.sarif
+
+      # License compliance, opt-in: a FOSSA project is per-repo, so `.fossa.yml`
+      # is not shipped — add one and this step picks it up. The secret check is
+      # in the script, not `if:`, so a repo without the project still goes green.
+      - name: fossa license scan
+        if: hashFiles('.fossa.yml') != ''
+        env:
+          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FOSSA_API_KEY:-}" ]; then
+            echo "::notice::FOSSA_API_KEY not configured — skipping license scan."
+            exit 0
+          fi
+          curl -fsSL https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
+          fossa analyze
+          # Fails the job on a policy violation: copyleft in a permissive repo,
+          # or a dependency with no resolvable license.
+          fossa test --timeout 600
