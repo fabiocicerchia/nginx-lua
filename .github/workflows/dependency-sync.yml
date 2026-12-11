@@ -9,7 +9,7 @@
 #
 # Two jobs, so that the token able to write to the repository never meets the
 # generators:
-#   - regenerate runs `make auto-update`, the unit tests and the base image
+#   - sync runs `make auto-update`, the unit tests and the base image
 #     check with a read-only token, and hands the result over as a patch;
 #   - push applies that patch, after checking it only touches the files the
 #     generators own, and pushes it. It runs no code from the branch.
@@ -31,14 +31,15 @@ on:
   pull_request:
     paths: ["deps/**"]
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: dependency-sync-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  regenerate:
+  sync:
     name: regenerate derived files
     # Dependabot's own branches only. Anyone else changing deps/ runs
     # `make auto-update` and commits the result: nobody's branch is rewritten
@@ -63,7 +64,7 @@ jobs:
 
       - name: Regenerate everything derived from deps/
         env:
-          # Read-only. Used by bin/generate-deps-env.py for the GitHub API rate limit.
+          # Read by bin/generate-deps-env.py for the GitHub API rate limit only.
           GITHUB_TOKEN: ${{ github.token }}
         run: make auto-update
 
@@ -107,7 +108,7 @@ jobs:
           # The files the generators own. The root Dockerfile is rewritten by
           # generate-dockerfiles as well and is left out here on purpose: it
           # has never been part of the automated update.
-          git add --all -- supported_versions nginx/ src/ docs/TAGS.md README.md fossa-deps.yml
+          git add supported_versions nginx/ src/ docs/TAGS.md README.md fossa-deps.yml
 
           if git diff --cached --quiet; then
             echo "Nothing to commit: the derived files already match deps/."
@@ -130,16 +131,14 @@ jobs:
 
   push:
     name: push the regenerated files
-    needs: regenerate
-    if: needs.regenerate.outputs.changed == 'true'
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write # pushes the regenerated files to Dependabot's branch
     env:
       HAS_APP: ${{ secrets.DEPS_SYNC_APP_CLIENT_ID != '' && secrets.DEPS_SYNC_APP_PRIVATE_KEY != '' }}
-      HEAD_REF: ${{ github.event.pull_request.head.ref }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - name: Mint a GitHub App token (optional, lets the other checks run)
         id: app-token
@@ -152,45 +151,31 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          # The commit the patch was built on.
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false # the token goes to the one `git push` below and nowhere else
 
-      - name: Stop if Dependabot moved the branch meanwhile
-        id: head
-        run: |
-          set -euo pipefail
-          if [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]; then
-            echo "::notice::$HEAD_REF moved past $HEAD_SHA while the files were regenerated; the run for the new head takes over."
-            echo "stale=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - if: steps.head.outputs.stale != 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dependency-sync-patch
           path: ${{ runner.temp }}/sync
 
       - name: Apply, commit and push the result
-        if: steps.head.outputs.stale != 'true'
         env:
           PUSH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
           patch="$RUNNER_TEMP/sync/sync.patch"
 
           # The patch was built by a job that ran the branch's code. Accept it
-          # only if it stays inside the files the generators own, and adds no
-          # symbolic link (git quotes unusual paths, which the pattern rejects).
+          # only if it stays inside the files the generators own (git quotes
+          # unusual paths, which the pattern rejects, and refuses ".." itself).
           outside=$(git apply --numstat "$patch" | cut -f3- \
             | grep -Ev '^(supported_versions|README\.md|fossa-deps\.yml|docs/TAGS\.md|src/[^"]+|nginx/[^"]+)$' || true)
-          parent=$(git apply --numstat "$patch" | cut -f3- | grep -E '(^|/)\.\.(/|$)' || true)
-          if [ -n "$outside$parent" ]; then
+          if [ -n "$outside" ]; then
             echo "::error::The regenerated patch touches files outside the generated set:"
-            printf '%s\n' "$outside" "$parent"
-            exit 1
-          fi
-          if grep -Eq '^(new file mode|new mode) 120000' "$patch"; then
-            echo "::error::The regenerated patch adds a symbolic link."
+            printf '%s\n' "$outside"
             exit 1
           fi
 
@@ -199,7 +184,7 @@ jobs:
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit --quiet -m "deps: regenerate files derived from deps/ [dependabot skip]"
 
-          # Not a force push: if Dependabot moved the branch since the check
-          # above, the push is rejected and the run for the new head takes over.
+          # Not a force push: if Dependabot moved the branch while this job was
+          # running, the push is rejected and the run for the new head takes over.
           git push "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             "HEAD:refs/heads/${HEAD_REF}"

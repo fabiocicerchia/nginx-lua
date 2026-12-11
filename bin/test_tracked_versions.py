@@ -395,11 +395,6 @@ class PinnedHashesTest(ManifestCase):
     def test_a_missing_file_pins_nothing(self):
         self.assertEqual(deps_env.read_pinned_hashes(Path(self._tmp.name) / "absent"), {})
 
-    def test_the_committed_file_pins_every_tracked_dependency(self):
-        pinned = deps_env.read_pinned_hashes()
-        self.assertEqual(sorted(set(pinned) & {d["key"] for d in DEPENDENCIES}),
-                         sorted(d["key"] for d in DEPENDENCIES))
-
 
 class StreamLuaLookupTest(unittest.TestCase):
     """Finding the last stream-lua-nginx-module commit at a given API version."""

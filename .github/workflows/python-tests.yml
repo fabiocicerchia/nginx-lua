@@ -21,10 +21,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   unittest:
     name: bin/ unit tests
@@ -37,4 +33,4 @@ jobs:
 
       # The tests use the standard library only (no network, no pip install).
       - name: Run the tests
-        run: python3 -m unittest discover --start-directory bin --pattern 'test_*.py' --verbose
+        run: python3 -m unittest discover --start-directory bin --pattern 'test_*.py'

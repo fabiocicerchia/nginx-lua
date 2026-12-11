@@ -427,6 +427,7 @@ def main():
             print(f"  Keeping the SHA256 pinned for {ver}", file=sys.stderr)
             sha256 = pinned_sha256
         else:
+            # Compute SHA256 hash of the tarball
             print(f"  Computing SHA256 for {tarball_url}...", file=sys.stderr)
             sha256 = compute_sha256(tarball_url)
         template_vars[f"sha256_{name}"] = sha256
