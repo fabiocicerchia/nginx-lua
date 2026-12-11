@@ -1,0 +1,48 @@
+# Sigstore Signing - Cryptographic signing for release artifacts
+# https://docs.sigstore.dev/
+# Signs your release artifacts using cosign (Sigstore), providing
+# verifiable provenance and tamper-evidence for your releases.
+
+name: Sign Release (Sigstore)
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  id-token: write  # Required for Sigstore OIDC
+
+jobs:
+  sign:
+    name: Sign Release Artifacts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-assets
+          gh release download "${{ github.event.release.tag_name }}" -D release-assets
+
+      - name: Sign each asset with cosign
+        run: |
+          for file in release-assets/*; do
+            cosign sign-blob --yes "$file" \
+              --output-signature "${file}.sig" \
+              --output-certificate "${file}.pem"
+          done
+
+      - name: Upload signatures to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            release-assets/*.sig release-assets/*.pem

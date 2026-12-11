@@ -1,0 +1,224 @@
+# Run `pre-commit install` once per clone (or `make setup`).
+#
+# Hooks are pinned to a commit SHA with the tag in a comment, the same policy the
+# GitHub Actions workflows use: a tag can be moved, a SHA cannot. CI runs this
+# file (`pre-commit/action`), so what is here is what gates a pull request.
+#
+# Everything above the language blocks is the portfolio-wide baseline and is
+# identical in every repo. Keep the language blocks the project actually needs
+# and delete the rest — a hook for a language the repo does not contain costs an
+# environment install on every CI run and checks nothing.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
+    hooks:
+      # Whitespace and line endings.
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+      # A UTF-8 BOM makes a shebang unreadable and a JSON parser choke, and it
+      # is invisible in every diff view — strip it rather than debug it.
+      - id: fix-byte-order-marker
+
+      # Parseable data files: a broken manifest fails here rather than in a
+      # deploy.
+      - id: check-yaml
+        # k8s manifests are legitimately multi-document, and Helm templates are Go
+        # templates rather than YAML — the parser cannot read either as-is. The
+        # exclude is path-relative so it catches chart/ and charts/<name>/ alike.
+        # mkdocs.yml carries Material's `!!python/name:...` tags, which safe_load
+        # rejects; `mkdocs build --strict` in CI validates it instead.
+        args: [--allow-multiple-documents]
+        exclude: (^|/)templates/|^mkdocs\.yml$
+      - id: check-json
+        # A TypeScript project keeps comments in tsconfig.json (JSONC), which is
+        # not JSON — exclude it there:
+        # exclude: ^tsconfig.*\.json$
+      - id: check-toml
+      # Python only (types: [python]) — a no-op in a repo with no .py files, so
+      # it stays in the baseline rather than the language block below.
+      - id: check-ast
+      # Sorts and dedupes requirements files, which is where most of the
+      # merge conflicts in docs/requirements.txt came from.
+      - id: requirements-txt-fixer
+
+      # Things that are only painful once they are in history.
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-illegal-windows-names
+      - id: check-symlinks
+      - id: destroyed-symlinks
+      - id: forbid-submodules
+      - id: check-vcs-permalinks
+
+      # A script without its executable bit does not run.
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+
+      - id: detect-private-key
+      - id: detect-aws-credentials
+        # Without this the hook fails on any machine that has no
+        # ~/.aws/credentials — i.e. every CI runner — regardless of the diff.
+        args: [--allow-missing-credentials]
+
+      # Python only (types: [python]) — `breakpoint()` and pdb imports left in a
+      # commit. Same reasoning as check-ast above: a no-op in a repo with no .py
+      # files, so it belongs in the baseline rather than the language block.
+      - id: debug-statements
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # v8.30.1
+    hooks:
+      - id: gitleaks
+
+  # The three checks below used to be CI-only steps in code-quality.yml, ahead
+  # of pre-commit in a fail-fast job. That made `pre-commit run --all-files`
+  # unable to reproduce the gate, and a failure in any of them meant the hooks
+  # never ran at all. All three publish official hooks, so they live here now and
+  # the workflow is a checkout plus `pre-commit/action`.
+
+  # Pin `typos` by SHA specifically: it publishes v1.x, typos-v0.x and
+  # typos-dict-v0.x tags on the same commit, and `pre-commit autoupdate` can
+  # switch between naming schemes without notice. `_typos.toml` is where a word
+  # it should not have flagged gets recorded — never `extend-exclude` on a file.
+  - repo: https://github.com/crate-ci/typos
+    rev: d43b6c087ac471e2ea7b8af622ff15f05c0c365b  # v1.50.1
+    hooks:
+      - id: typos
+        # The hook's default args are [--write-changes, --force-exclude], and a
+        # spell checker that rewrites your tree is not a gate. Overriding args
+        # drops both, so --force-exclude is restored by hand: pre-commit passes
+        # filenames explicitly, and without it typos ignores its own
+        # extend-exclude for anything named on the command line.
+        args: [--force-exclude]
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # v1.7.12
+    hooks:
+      # The plain `actionlint` id is language: golang; the quality runner has
+      # only Python, so it is the docker image variant or nothing.
+      - id: actionlint-docker
+
+  - repo: https://github.com/editorconfig-checker/editorconfig-checker.python
+    rev: e8b4e28241a9ae8296ba6e4a491b5da4eda73283  # 3.11.1
+    hooks:
+      - id: editorconfig-checker
+        alias: ec
+        # Every check on, including indentation. Where the checker's
+        # left-padding arithmetic cannot model a file — markdown, LICENSE, Helm
+        # templates, aligned block comments, jq embedded in shell — .editorconfig
+        # says `unset` for that pattern and explains why. Scoping it there rather
+        # than passing -disable-indentation keeps a 3-space YAML block and a
+        # space-indented .go file failing, which is the coverage worth having.
+        args: [-no-color]
+
+  # Markdown is what most of this portfolio ships — READMEs, docs/, ADRs — and
+  # `.editorconfig` deliberately exempts it (prose reflows, a table row does
+  # not), so without this nothing checks it at all. Rules live in
+  # `.markdownlint.jsonc`.
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: b82a6c8896e491b9cb377a99ff3412131920681b  # v0.23.2
+    hooks:
+      - id: markdownlint-cli2
+        # CHANGELOG.md is generated by release-please, which emits asterisk
+        # bullets and double blank lines (MD004/MD012). Linting a generated
+        # file only ever fails the release PR that generates it.
+        exclude: ^CHANGELOG\.md$
+
+  # --- Language blocks: keep what applies, delete what does not. ---
+
+  # Python. Lint and format; per-repo strictness lives in pyproject.toml.
+  # Both hooks, always: `ruff-check` alone leaves formatting unenforced, and
+  # `make lint` then stops predicting CI.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 39d9ac5938dadb73df0564a45f163e25ff9fa6e2  # v0.16.1
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  # Go. Local hooks: the toolchain is already needed to build. `types: [go]`
+  # makes this inert in a repo with no .go files, so it ships everywhere.
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: gofmt
+        # -w rather than a bare -l: `gofmt -l` exits 0 even when it lists a
+        # file, so it can never fail the hook. Rewriting is what pre-commit
+        # detects.
+        entry: gofmt -l -w
+        language: system
+        types: [go]
+      - id: go-vet
+        name: go vet
+        entry: go vet ./...
+        language: system
+        types: [go]
+        pass_filenames: false
+
+  # JavaScript / TypeScript. Biome rather than eslint: one binary, no plugin
+  # matrix, no new entry in package.json. Through npx as a local hook — the
+  # biomejs/pre-commit environment installs the wrapper without its platform
+  # binary and dies. Rules go in biome.json; keep the formatter off unless the
+  # repo is ready for the reformat.
+  - repo: local
+    hooks:
+      - id: biome
+        name: biome
+        entry: npx --yes @biomejs/biome@2.5.7 ci --files-ignore-unknown=true --no-errors-on-unmatched
+        language: system
+        types_or: [javascript, jsx, ts, tsx]
+
+  # Lua. From the published image: pre-commit's own `language: lua` needs
+  # luarocks on the runner, and the quality job only has Python. Declare the
+  # host's injected globals (ngx, core) in .luacheckrc or every one is a warning.
+  - repo: local
+    hooks:
+      - id: luacheck
+        name: luacheck
+        language: docker_image
+        # Folded so the digest fits in 120 columns; the fold rejoins the two
+        # lines with a single space, which is the separator `entry` wants.
+        entry: >-
+          pipelinecomponents/luacheck@sha256:29b50ed2cb99e4eea19522f0c9b3b104661437e0b5158921df2d111eb6c5af2e
+          luacheck
+        types: [lua]
+
+  # Terraform. fmt only — `terraform_validate` would need a `terraform init`
+  # (and a provider download) per directory, which is a CI job, not a hook.
+  #
+  # Needs a terraform binary, which only the terraform tier's code-quality.yml
+  # installs — but it only fires on *.tf, and *.tf is what selects that tier.
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: bf9dd9c695ddaf238af36f179049202358ec22b7  # v1.108.1
+    hooks:
+      - id: terraform_fmt
+
+  # Shell. Picks up extensionless scripts by shebang, so `bin/` entrypoints and
+  # other extensionless scripts are covered too.
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 745eface02aef23e168a8afb6b5737818efbea95  # v0.11.0.1
+    hooks:
+      - id: shellcheck
+        # warning and above. The style/info notes are mostly SC1091 (a sourced
+        # file the linter cannot see), which is noise in a repo of small scripts.
+        #
+        # Has to be the flag: `severity` is not a `.shellcheckrc` directive.
+        # shellcheck accepts an rc file containing `severity=warning` without a
+        # word of complaint and ignores it, which is why this repo does not ship
+        # one — 36 in the fleet do, and all 36 are inert.
+        args: [--severity=warning]
+
+  # Dockerfiles. Rules and thresholds live in .hadolint.yaml.
+  - repo: https://github.com/hadolint/hadolint
+    rev: 2eece55955ced00200be9729e9728cb7dacca505  # v2.15.1
+    hooks:
+      - id: hadolint-docker
+
+  # Flags energy-wasteful patterns (busy loops, every-minute crons, SELECT *,
+  # unpinned full-fat base images, missing k8s resource limits, ...). Gating in
+  # CI too: code-quality.yml runs this file via pre-commit/action.
+  - repo: https://github.com/fabiocicerchia/greenlint
+    rev: bdc13c1ca39f84ef141bcf34e089fe7fe7dc2f0d  # v0.8.2
+    hooks:
+      - id: greenlint
