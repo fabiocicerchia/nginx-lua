@@ -250,8 +250,12 @@ class DepsEnvDecisionsTest(unittest.TestCase):
     DERIVED_STREAM = "b" * 40
 
     def generate(self, resty_core, lua_nginx_module="0.10.31", required_http="10032",
-                 stream_versions=None, derived=None):
-        """Run main() against a fake manifest and fake upstream; return (stdout, stderr)."""
+                 stream_versions=None, derived=None, pinned=None, environ=None):
+        """Run main() against a fake manifest and fake upstream; return (stdout, stderr).
+
+        pinned stands for what src/.env.dist already holds ({key: (version, sha256)});
+        the mocked download is kept as self.download.
+        """
         tracked = {dep["key"]: "1.0" for dep in DEPENDENCIES}
         tracked.update(
             lua_resty_core=resty_core,
@@ -263,12 +267,15 @@ class DepsEnvDecisionsTest(unittest.TestCase):
             "if subsystem == 'stream' then\n if ngx.config.ngx_lua_version ~= 20 then error() end\nend\n"
         )
         stream_versions = stream_versions or {self.TRACKED_STREAM: 20}
+        self.download = mock.Mock(return_value="0" * 64)
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.object(deps_env, "module_versions", return_value=tracked), \
              mock.patch.object(deps_env, "get_resty_core_base_lua", return_value=("base.lua", base_lua)), \
              mock.patch.object(deps_env, "get_stream_lua_api_version_at", side_effect=stream_versions.__getitem__), \
              mock.patch.object(deps_env, "get_stream_lua_commit_for_api_version", return_value=derived), \
-             mock.patch.object(deps_env, "compute_sha256", return_value="0" * 64), \
+             mock.patch.object(deps_env, "compute_sha256", self.download), \
+             mock.patch.object(deps_env, "read_pinned_hashes", return_value=pinned or {}), \
+             mock.patch.dict(deps_env.os.environ, environ or {}), \
              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             deps_env.main()
         return out.getvalue(), err.getvalue()
@@ -328,6 +335,25 @@ class DepsEnvDecisionsTest(unittest.TestCase):
                 derived=self.DERIVED_STREAM,
             )
 
+    def test_an_unchanged_version_keeps_its_pinned_hash_without_downloading(self):
+        kept = "1" * 64
+        output, _ = self.generate("0.1.32", pinned={"luarocks": ("1.0", kept)})
+        self.assertRegex(output, rf"(?m)^SHA256_LUAROCKS={kept}$")
+        downloaded = [call.args[0] for call in self.download.call_args_list]
+        self.assertFalse(any("luarocks" in url for url in downloaded), downloaded)
+
+    def test_a_changed_version_is_hashed_again(self):
+        output, _ = self.generate("0.1.32", pinned={"luarocks": ("0.9", "1" * 64)})
+        self.assertRegex(output, rf"(?m)^SHA256_LUAROCKS={'0' * 64}$")
+        self.assertTrue(any("luarocks" in call.args[0] for call in self.download.call_args_list))
+
+    def test_rehash_hashes_every_archive_again(self):
+        pinned = {"luarocks": ("1.0", "1" * 64)}
+        output, progress = self.generate("0.1.32", pinned=pinned, environ={"DEPS_ENV_REHASH": "1"})
+        self.assertRegex(output, rf"(?m)^SHA256_LUAROCKS={'0' * 64}$")
+        self.assertEqual(self.download.call_count, len(DEPENDENCIES))
+        self.assertIn("DEPS_ENV_REHASH", progress)
+
     def test_a_rejected_manifest_stops_the_run_without_printing_a_file(self):
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.object(deps_env, "module_versions", side_effect=tv.ManifestError("bad ref")), \
@@ -337,6 +363,42 @@ class DepsEnvDecisionsTest(unittest.TestCase):
         self.assertEqual(stopped.exception.code, 1)
         self.assertEqual(out.getvalue(), "")
         self.assertIn("ERROR: bad ref", err.getvalue())
+
+
+class PinnedHashesTest(ManifestCase):
+    """Reading the versions and hashes src/.env.dist already pins."""
+
+    def test_reads_version_and_hash_pairs(self):
+        path = self.manifest(
+            "# NJS\n"
+            "VER_NJS=1.0.3\n"
+            f"SHA256_NJS={'a' * 64}\n"
+            "\n"
+            "VER_OPENRESTY_STREAMLUA=" + "c" * 40 + "\n"
+            f"SHA256_OPENRESTY_STREAMLUA={'b' * 64}\n",
+            name=".env.dist",
+        )
+        self.assertEqual(
+            deps_env.read_pinned_hashes(path),
+            {"njs": ("1.0.3", "a" * 64), "openresty_streamlua": ("c" * 40, "b" * 64)},
+        )
+
+    def test_a_missing_or_placeholder_hash_pins_nothing(self):
+        path = self.manifest(
+            "VER_NJS=1.0.3\nSHA256_NJS=RECOMPUTE_REQUIRED\n"
+            "VER_GEOIP=3.4\n"
+            "# VER_LUAROCKS=3.13.0\n# SHA256_LUAROCKS=" + "a" * 64 + "\n",
+            name=".env.dist",
+        )
+        self.assertEqual(deps_env.read_pinned_hashes(path), {})
+
+    def test_a_missing_file_pins_nothing(self):
+        self.assertEqual(deps_env.read_pinned_hashes(Path(self._tmp.name) / "absent"), {})
+
+    def test_the_committed_file_pins_every_tracked_dependency(self):
+        pinned = deps_env.read_pinned_hashes()
+        self.assertEqual(sorted(set(pinned) & {d["key"] for d in DEPENDENCIES}),
+                         sorted(d["key"] for d in DEPENDENCIES))
 
 
 class StreamLuaLookupTest(unittest.TestCase):

@@ -10,6 +10,12 @@ environment file image builds consume, adding what Dependabot cannot work out:
   - the lua-resty-core / lua-nginx-module / stream-lua-nginx-module versions,
     which have to match each other exactly (see main()).
 
+A SHA256 is only computed for a version that changed. A version already in
+src/.env.dist keeps the hash pinned there, so an upstream tag that moved (or an
+archive GitHub serves differently) fails the image build, which verifies it,
+instead of being re-pinned silently by an unrelated update. Set
+DEPS_ENV_REHASH=1 to hash every archive again.
+
 The file is printed to standard output; progress and warnings go to standard
 error. Standard library only, so it runs on a bare Python.
 """
@@ -34,6 +40,11 @@ GITHUB_RAW = "https://raw.githubusercontent.com"
 
 STREAM_LUA_REPO = "openresty/stream-lua-nginx-module"
 STREAM_LUA_API_HEADER = "src/api/ngx_stream_lua_api.h"
+
+# The file this script's output replaces (see generate-deps-env in the
+# Makefile, which writes to a temporary file first, so it is still intact here).
+PINNED_ENV_FILE = Path(__file__).resolve().parent.parent / "src" / ".env.dist"
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 def _open(url, timeout):
@@ -84,6 +95,37 @@ def compute_sha256(url, attempts=3):
                 break
             time.sleep(2 * attempt)
     return "RECOMPUTE_REQUIRED"
+
+
+def read_pinned_hashes(path=PINNED_ENV_FILE):
+    """Return {key: (version, sha256)} for every dependency pinned in an env file.
+
+    key is the lowercase name used in deps_manifest.py (VER_<KEY.upper()>).
+    Only a dependency with both a VER_ line and a well-formed SHA256_ line
+    counts: a RECOMPUTE_REQUIRED placeholder, or a missing file, pins nothing.
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+
+    values = {}
+    for line in text.splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        name, sep, value = line.partition("=")
+        if sep:
+            values[name.strip()] = value.strip()
+
+    pinned = {}
+    for name, version in values.items():
+        if not name.startswith("VER_"):
+            continue
+        suffix = name.removeprefix("VER_")
+        sha256 = values.get(f"SHA256_{suffix}", "")
+        if version and _SHA256.fullmatch(sha256):
+            pinned[suffix.lower()] = (version, sha256)
+    return pinned
 
 
 def github_owner_repo(repo_url):
@@ -290,6 +332,13 @@ def main():
 
     template_vars = {}
 
+    # Hashes already pinned for a version are kept (see the module docstring).
+    if os.environ.get("DEPS_ENV_REHASH"):
+        print("DEPS_ENV_REHASH is set: hashing every archive again", file=sys.stderr)
+        pinned_hashes = {}
+    else:
+        pinned_hashes = read_pinned_hashes()
+
     # lua-resty-core pins lua-nginx-module to an exact version (see
     # get_resty_core_required_lua_module), so resolve resty-core first and
     # derive the module version from it instead of taking each library's
@@ -371,10 +420,15 @@ def main():
 
         template_vars[f"ver_{name}"] = ver
 
-        # Compute SHA256 hash of the tarball
         tarball_url = tarball_pattern.format(ver=ver)
-        print(f"  Computing SHA256 for {tarball_url}...", file=sys.stderr)
-        sha256 = compute_sha256(tarball_url)
+        pinned_ver, pinned_sha256 = pinned_hashes.get(name, (None, None))
+        if pinned_ver == ver:
+            # Unchanged version: keep the hash the build already verifies against.
+            print(f"  Keeping the SHA256 pinned for {ver}", file=sys.stderr)
+            sha256 = pinned_sha256
+        else:
+            print(f"  Computing SHA256 for {tarball_url}...", file=sys.stderr)
+            sha256 = compute_sha256(tarball_url)
         template_vars[f"sha256_{name}"] = sha256
         print(f"  {name} v{ver}: {sha256}", file=sys.stderr)
 

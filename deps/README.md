@@ -19,16 +19,25 @@ None of these files is ever built or executed. They exist because Dependabot onl
    - `src/.env.dist`, from `modules/modules.yml`, with the SHA256 of every source archive;
    - the `nginx/<version>/<distro>/<release>/` tree, the tag lists in `README.md` and `docs/TAGS.md`, and `fossa-deps.yml`;
    - the upstream entrypoint scripts in `src/`, taken from the `nginx/docker-nginx` tag of the mainline version.
+
+   Before pushing, it checks that every base image in `supported_versions` exists for `amd64` and `arm64v8` on Docker Hub, and runs the unit tests in `bin/`. The generators run in a job whose token can only read; a second job checks that the result only touches the generated files and pushes it.
 3. CircleCI builds and tests the branch. Review and merge it like any other pull request.
 
 The generated files depend only on the manifests and on the templates in `src/` and `bin/templates/`, so running `make auto-update` twice gives the same result. The one exception is described under [the lua-resty-core trio](#the-lua-resty-core-trio).
+
+### Checksums
+
+A source archive is only downloaded and hashed when its version changes. For every version that is already in `src/.env.dist`, the generator keeps the SHA256 pinned there, and the image build verifies the archive against it. If upstream moves a tag or GitHub serves a different archive for it, the build fails, and nothing re-pins it as a side effect of an unrelated update.
+
+To hash every archive again on purpose (to repair a pin, say), run `DEPS_ENV_REHASH=1 make generate-deps-env` and review the `SHA256_` lines that changed.
 
 ## Working with the pull requests
 
 - **Merging one makes the others conflict.** They all regenerate `README.md` and `docs/TAGS.md`. Dependabot rebases its open pull requests by itself after a while; comment `@dependabot rebase` to have it done now. The sync commit is marked `[dependabot skip]`, which is what allows Dependabot to replace it, and the workflow regenerates it on the new branch head.
 - **The sync job failed.** Read its log: the generators say which manifest line they refuse and why. If a source archive could not be downloaded (`RECOMPUTE_REQUIRED`), re-run the job. If Dependabot proposed a tag this project cannot build from, close the pull request or add an `ignore` rule for that version in `.github/dependabot.yml`.
 - **CircleCI runs twice.** Dependabot's own commit only touches a manifest, so the first run builds the versions already in the repository. The run on the sync commit is the one that tests the update.
-- **GitHub Actions checks are missing on the sync commit.** A commit pushed with the workflow token does not start other workflows, so they ran on Dependabot's commit only. CircleCI is not affected.
+- **GitHub Actions checks are missing on the sync commit.** A commit pushed with the workflow token does not start other workflows, so they ran on Dependabot's commit only, where `python-tests` is expected to fail until the derived files are regenerated. CircleCI is not affected. To have the checks run on the sync commit (needed if branch protection requires them), create a GitHub App with **Contents: read and write** on this repository, install it, and add its client ID and private key as the **Dependabot** secrets `DEPS_SYNC_APP_CLIENT_ID` and `DEPS_SYNC_APP_PRIVATE_KEY` (Settings → Secrets and variables → Dependabot; workflows started by Dependabot cannot read Actions secrets). The workflow then pushes with the App's token.
+- **The base image check failed.** Dependabot proposed a tag that exists for one architecture only, or (for AlmaLinux) a `-minimal-` tag whose plain twin was not published with the same date. Wait for upstream, or close the pull request.
 - **Do not edit `src/.env.dist` or `supported_versions` on such a branch.** They are overwritten by the next run.
 
 ## Changing a version by hand
@@ -59,7 +68,7 @@ Dependabot treats any tag newer than `nginx:latest` as a pre-release, and `lates
 
 Dependabot only moves to a tag of the same shape as the current one, and never past the image's `latest` tag. That keeps Ubuntu on LTS releases and Fedora and Debian off unreleased ones, as before. `bin/tracked_versions.py` checks the shape of every tag again (`DISTRO_TAGS`) and stops the run on anything else.
 
-**AlmaLinux** is built on `almalinux:<release>-<date>`, but the manifest follows `almalinux:<release>-minimal-<date>`, which is published together with it. Dependabot treats both date-stamped families as one series when it starts from the plain tag, and would move the line to `-minimal-` on its first update; starting from `-minimal-` it only considers other `-minimal-` tags. The generator drops the word, and accepts either spelling.
+**AlmaLinux** is built on `almalinux:<release>-<date>`, but the manifest follows `almalinux:<release>-minimal-<date>`, which is normally published together with it (the sync workflow checks that the plain tag exists). Dependabot treats both date-stamped families as one series when it starts from the plain tag, and would move the line to `-minimal-` on its first update; starting from `-minimal-` it only considers other `-minimal-` tags. The generator drops the word, and accepts either spelling.
 
 ### The lua-resty-core trio
 
