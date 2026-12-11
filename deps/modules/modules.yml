@@ -1,0 +1,47 @@
+# Version manifest, never run: shaped like a composite action so that Dependabot's
+# github-actions updater raises these refs; bin/generate-deps-env.py turns them into src/.env.dist.
+# One `- uses:` line per repository in bin/deps_manifest.py.
+name: nginx-lua module pins
+description: Version manifest maintained by Dependabot. Never executed.
+
+runs:
+  using: composite
+  steps:
+    # nginx modules
+    - uses: vision5/ngx_devel_kit@v0.3.4
+    - uses: nginx/njs@1.0.3
+    - uses: leev/ngx_http_geoip2_module@3.4
+    - uses: openresty/headers-more-nginx-module@v0.42
+    - uses: openresty/set-misc-nginx-module@v0.34
+    - uses: openresty/echo-nginx-module@v0.66
+    - uses: openresty/lua-upstream-nginx-module@v0.08
+
+    # Lua runtime
+    - uses: openresty/luajit2@v2.1-20261117
+    - uses: luarocks/luarocks@v3.13.0
+
+    # bin/generate-deps-env.py derives the shipped versions of these three
+    # from what lua-resty-core requires; the stream module line only triggers updates.
+    - uses: openresty/lua-resty-core@v0.1.32
+    - uses: openresty/lua-nginx-module@v0.10.31
+    - uses: openresty/stream-lua-nginx-module@93ba25b6bd62e0154312b55d39474accd617f94f
+
+    # Lua libraries
+    - uses: openresty/lua-resty-lrucache@v0.15
+    - uses: openresty/lua-resty-dns@v0.24
+    - uses: openresty/lua-resty-memcached@v0.18
+    - uses: openresty/lua-resty-mysql@v0.31
+    - uses: openresty/lua-resty-redis@v0.34
+    - uses: openresty/lua-resty-shell@v0.03
+    - uses: openresty/lua-resty-signal@v0.05
+    - uses: openresty/lua-tablepool@v0.03
+    - uses: openresty/lua-resty-upstream-healthcheck@v0.10
+    - uses: openresty/lua-resty-websocket@v0.16
+    - uses: openresty/lua-resty-limit-traffic@v0.09
+    - uses: openresty/lua-resty-upload@v0.11
+    - uses: openresty/lua-resty-lock@v0.10
+    - uses: openresty/lua-resty-balancer@v0.05
+    - uses: openresty/lua-resty-string@v0.19
+    - uses: knyar/nginx-lua-prometheus@0.20260912
+
+    - uses: cloudflare/lua-resty-cookie@f418d77082eaef48331302e84330488fdc810ef4

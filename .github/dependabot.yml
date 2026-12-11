@@ -4,6 +4,38 @@
 
 version: 2
 updates:
+  # Versions the images are built from (deps/). .github/workflows/dependency-sync.yml
+  # regenerates the files derived from them on each of these pull requests.
+  - package-ecosystem: "docker"
+    directory: "/deps/nginx-mainline"
+    schedule:
+      interval: "daily"
+
+  # Mainline releases share the nginx image and are newer: stay on this stable series.
+  - package-ecosystem: "docker"
+    directory: "/deps/nginx-stable"
+    schedule:
+      interval: "daily"
+    ignore:
+      - dependency-name: "nginx"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: "docker"
+    directory: "/deps/distros"
+    schedule:
+      interval: "daily"
+    groups:
+      distros:
+        patterns: ["*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/deps/modules"
+    schedule:
+      interval: "daily"
+    groups:
+      modules:
+        patterns: ["*"]
+
   - package-ecosystem: "docker"
     directory: "/"
     schedule:

@@ -55,21 +55,16 @@ def version_tuple(ver):
     return tuple(int(part) for part in match.group(1).split("."))
 
 
-def get_latest_tag(repo_url):
-    """Get the latest non-prerelease tag from a GitHub repository via API."""
+MODULES_MANIFEST = Path(__file__).resolve().parent.parent / "deps" / "modules" / "modules.yml"
+
+
+def tracked_version(repo_url):
+    """Return the version deps/modules/modules.yml pins a repository to (Dependabot keeps it current)."""
     owner_repo = github_owner_repo(repo_url)
-    url = f"https://api.github.com/repos/{owner_repo}/tags"
-    resp = requests.get(url, params={"per_page": 100}, timeout=30)
-    resp.raise_for_status()
-
-    for tag in resp.json():
-        name = tag["name"]
-        if any(x in name.lower() for x in ["rc", "alpha", "beta"]):
-            continue
-        # Strip leading 'v' if present
-        return name.lstrip("v")
-
-    return ""
+    match = re.search(rf"uses:\s*{re.escape(owner_repo)}@(\S+)", MODULES_MANIFEST.read_text())
+    if not match:
+        raise RuntimeError(f"No `uses: {owner_repo}@<ref>` line in {MODULES_MANIFEST}")
+    return match.group(1).lstrip("v")
 
 
 def get_resty_core_required_lua_module(tag):
@@ -228,7 +223,7 @@ def main():
     # latest tag independently - that desyncs them whenever lua-nginx-module
     # ships a stable release before its matching lua-resty-core does.
     #
-    # get_latest_tag() skips RC tags by design, which would pin us to v0.1.32
+    # Dependabot skips RC tags in deps/modules/modules.yml, which would pin us to v0.1.32
     # indefinitely - lua-resty-core hasn't cut a non-RC release since, and its
     # own newer tags (v0.1.33+) are all RC-only. VERIFIED_RESTY_CORE_RC is a
     # floor, not a permanent override: OpenResty's own official v1.31.9.1
@@ -242,7 +237,7 @@ def main():
     # when an even newer RC gets the same treatment (ships in an official
     # OpenResty release) ahead of its own next stable tag.
     VERIFIED_RESTY_CORE_RC = "0.1.35rc3"
-    latest_stable_resty_core = get_latest_tag("https://github.com/openresty/lua-resty-core")
+    latest_stable_resty_core = tracked_version("https://github.com/openresty/lua-resty-core")
     if version_tuple(latest_stable_resty_core) >= version_tuple(VERIFIED_RESTY_CORE_RC):
         resty_core_ver = latest_stable_resty_core
         print(
@@ -263,7 +258,7 @@ def main():
     # patch version as the required one: version_tuple() drops the rc suffix,
     # so 0.10.32rc8 and 0.10.32 both compare as (0, 10, 32).
     VERIFIED_LUA_NGINX_MODULE_RC = "0.10.32rc8"
-    latest_stable_lua_nginx_module = get_latest_tag("https://github.com/openresty/lua-nginx-module")
+    latest_stable_lua_nginx_module = tracked_version("https://github.com/openresty/lua-nginx-module")
     if (
         version_tuple(latest_stable_lua_nginx_module) < version_tuple(pinned_lua_nginx_module)
         and version_tuple(VERIFIED_LUA_NGINX_MODULE_RC) == version_tuple(pinned_lua_nginx_module)
@@ -287,7 +282,7 @@ def main():
     for name, repo_url, is_commit, tarball_pattern in deps:
         print(f"Fetching version for {name}...", file=sys.stderr)
         if name == "lua_resty_core":
-            # NOT get_latest_tag(): that skips RC tags and would emit the
+            # NOT tracked_version(): Dependabot skips RC tags and would emit the
             # stable 0.1.32 while lua_nginx_module below is derived from
             # resty_core_ver - a pair that fails every resty test at runtime.
             ver = resty_core_ver
@@ -295,10 +290,8 @@ def main():
             ver = pinned_lua_nginx_module
         elif name == "openresty_streamlua":
             ver = pinned_stream_lua
-        elif is_commit:
-            ver = get_latest_commit(repo_url)
         else:
-            ver = get_latest_tag(repo_url)
+            ver = tracked_version(repo_url)
 
         template_vars[f"ver_{name}"] = ver
 
