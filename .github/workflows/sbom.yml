@@ -1,0 +1,85 @@
+# SBOM Generation - Software Bill of Materials
+# https://github.com/anchore/sbom-action
+# Generates an SBOM for every release, providing transparency into
+# your project's dependencies as recommended by OpenSSF.
+
+name: Generate SBOM
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  sbom:
+    if: github.event_name != 'pull_request'
+    name: Generate SBOM
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Generate SBOM (SPDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          format: spdx-json
+          output-file: sbom-spdx.json
+
+      - name: Generate SBOM (CycloneDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          format: cyclonedx-json
+          output-file: sbom-cyclonedx.json
+
+      - name: Upload SBOMs as artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sbom
+          path: |
+            sbom-spdx.json
+            sbom-cyclonedx.json
+
+      - name: Attach SBOMs to release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v3.0.4
+        with:
+          files: |
+            sbom-spdx.json
+            sbom-cyclonedx.json
+
+  # The job above generated SBOMs that nothing read. This one turns the artifact
+  # into a plain-language pull request comment: major-version jumps first,
+  # licence changes flagged, added and removed dependencies grouped.
+  #
+  # It generates both sides itself from `base-ref` — that is the half a plain
+  # `run:` step cannot get, and the half that makes the numbers mean anything.
+  #
+  # This replaces `dependency-review.yml`, which was deleted rather than run
+  # alongside: two bots on the same diff means the second one gets ignored.
+  # sbom-diff works from SBOMs, so it also sees container contents and OS
+  # packages that dependency-review never does, and it runs on private repos —
+  # dependency-review needs Advanced Security and skipped itself there.
+  diff:
+    name: SBOM diff
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write  # the comment
+    steps:
+      # Default depth 1: sbom-diff shallow-fetches `base-ref` itself before
+      # scanning it, so full history here would be paid for and unused.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: fabiocicerchia/sbom-diff@4c0954e86cc21493cc8e58b0ccfd5cee554c109a  # v1.2.0
+        with:
+          scan-path: .
+          fail-on: license
+          max-added-transitive: 10

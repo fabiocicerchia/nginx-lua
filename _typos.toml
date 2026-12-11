@@ -1,0 +1,22 @@
+# crate-ci/typos runs as a pre-commit hook (see .pre-commit-config.yaml), so
+# `make lint` reproduces a failure here exactly as CI sees it.
+#
+# Add words as you meet them, one comment per entry saying why the word is real.
+# Do not reach for `extend-exclude` on a whole file: that stops checking its
+# prose too, and the prose is the part worth checking.
+
+[default]
+# release-please writes CHANGELOG entries as markdown links whose label is the
+# abbreviated commit SHA — "([e93ba88](https://github.com/.../commit/e93ba88…))".
+# typos only skips hex that starts with a digit, so a hash beginning with a
+# letter is split into words and "ba" is reported as "by"/"be". Ignore
+# SHA-shaped labels and commit URLs, so CHANGELOG.md prose is still checked.
+extend-ignore-re = ["/commit/[0-9a-f]{7,40}", "\\[[0-9a-f]{7,40}\\]"]
+
+[default.extend-words]
+# The vim modeline `set noet` — short for `noexpandtab`, not a misspelt "note".
+# CLAUDE.md names it while explaining this very file, so the guidance trips the
+# checker it describes.
+noet = "noet"
+# Neovim's `:enew`, which opens an empty buffer. Not a misspelt "new".
+enew = "enew"
