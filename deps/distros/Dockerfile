@@ -13,8 +13,8 @@
 # "-minimal-" tag it only considers other "-minimal-" tags, and the generator
 # drops the word.
 FROM almalinux:10.3-minimal-20261116
-FROM alpine:3.24.4
-FROM amazonlinux:2023.12.20261120.0
+FROM alpine:3.25.0
+FROM amazonlinux:2023.12.20261204.0
 FROM debian:13.8
 FROM fedora:45
 FROM ubuntu:26.04

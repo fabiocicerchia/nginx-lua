@@ -18,7 +18,7 @@ runs:
   steps:
     # nginx modules
     - uses: vision5/ngx_devel_kit@v0.3.4
-    - uses: nginx/njs@1.0.2
+    - uses: nginx/njs@1.0.3
     - uses: leev/ngx_http_geoip2_module@3.4
     - uses: openresty/headers-more-nginx-module@v0.42
     - uses: openresty/set-misc-nginx-module@v0.34
@@ -39,7 +39,7 @@ runs:
     #     one lua-resty-core wants, otherwise at the last commit that had it.
     - uses: openresty/lua-resty-core@v0.1.32
     - uses: openresty/lua-nginx-module@v0.10.31
-    - uses: openresty/stream-lua-nginx-module@717ca8b06b00aeaa84792732b7f63368a39abdb3
+    - uses: openresty/stream-lua-nginx-module@93ba25b6bd62e0154312b55d39474accd617f94f
 
     # Lua libraries
     - uses: openresty/lua-resty-lrucache@v0.15

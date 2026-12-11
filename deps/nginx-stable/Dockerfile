@@ -9,4 +9,4 @@
 # applies ignore rules per image name: the rule that keeps this track off the
 # odd minors must not also apply to mainline.
 
-FROM nginx:1.30.8
+FROM nginx:1.30.9

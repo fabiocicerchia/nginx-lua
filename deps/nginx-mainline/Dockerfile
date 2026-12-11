@@ -5,4 +5,4 @@
 # bin/generate-supported-versions.py copies it into supported_versions as
 # nginx_mainline. See deps/README.md.
 
-FROM nginx:1.31.10
+FROM nginx:1.31.11
