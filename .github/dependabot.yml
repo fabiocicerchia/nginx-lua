@@ -32,6 +32,12 @@ updates:
     directory: "/deps/modules"
     schedule:
       interval: "daily"
+    ignore:
+      # OpenResty's release branches (v1251, ...) read as version 1251: no real version
+      # is that high. luajit2's v2.1-<date> tags read as <date> too, so luajit2 is
+      # never proposed: bump it by hand in deps/modules/modules.yml.
+      - dependency-name: "openresty/*"
+        versions: [">= 1000"]
     groups:
       modules:
         patterns: ["*"]
