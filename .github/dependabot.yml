@@ -1,8 +1,9 @@
 # Managed centrally — edit the shared config, not this copy. Language tiers
 # (overlays/{go,python,node}/.github/dependabot.yml) each append their own
 # ecosystem's entry to this file in a matching repo. A `# >>> tier:NAME` block is
-# kept only in a repo with that tier: the docker entry needs a root Dockerfile,
-# and on a repo without one Dependabot reports a failed run every week.
+# kept only in a repo with that tier: the docker entry needs a Dockerfile-named
+# file at the root (Dockerfile, tools.Dockerfile, Dockerfile.dev), and on a
+# repo without one Dependabot reports a failed run every week.
 #
 # The only bot watching dependencies here. Renovate used to watch
 # `github-actions` as well, which meant two pull requests per bump -- one

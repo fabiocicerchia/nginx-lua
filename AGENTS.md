@@ -49,8 +49,11 @@ why they do not apply, listed under "Not applicable" in the README
 ## Tooling
 
 Shared config — the GitHub workflows, `.pre-commit-config.yaml`,
-`.editorconfig`, `.hadolint.yaml`, `SECURITY.md` — is managed centrally. Edit
-it there, not here; a local edit is drift and the next sync overwrites it.
+`.editorconfig`, `.hadolint.yaml`, the managed region of `SECURITY.md` — is
+managed centrally. Edit it there, not here; a local edit is drift and the next
+sync overwrites it. A project's own security sections (a trust model, how to
+verify a release) go below `SECURITY.md`'s `END MANAGED` marker, where the sync
+never reaches.
 
 - `make setup` installs the pre-commit hook, and that is the whole of it.
   Don't add a `.githooks/` directory: `core.hooksPath` replaces `.git/hooks/`

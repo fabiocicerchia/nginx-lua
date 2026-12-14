@@ -134,7 +134,9 @@ repos:
         # file only ever fails the release PR that generates it.
         exclude: ^CHANGELOG\.md$
 
-  # --- Language blocks: keep what applies, delete what does not. ---
+  # --- Language blocks. In a fleet repo the sync keeps only the blocks for
+  # that repo's tiers (`# >>> tier:NAME`), so a Python repo's config does not
+  # carry Go, Terraform or Lua hooks it has nothing for. ---
 
   # Python. Lint and format; per-repo strictness lives in pyproject.toml.
   # Both hooks, always: `ruff-check` alone leaves formatting unenforced, and
@@ -142,68 +144,17 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: 39d9ac5938dadb73df0564a45f163e25ff9fa6e2  # v0.16.1
     hooks:
+      # Not .github/actions/: those scripts are vendored from repo-skeleton and
+      # linted there. A repo's own ruff config (another line length, `ALL`)
+      # failed them on code the repo does not own and cannot fix in place.
       - id: ruff-check
+        exclude: ^\.github/actions/
       - id: ruff-format
+        exclude: ^\.github/actions/
 
-  # Go. Local hooks: the toolchain is already needed to build. `types: [go]`
-  # makes this inert in a repo with no .go files, so it ships everywhere.
-  - repo: local
-    hooks:
-      - id: gofmt
-        name: gofmt
-        # -w rather than a bare -l: `gofmt -l` exits 0 even when it lists a
-        # file, so it can never fail the hook. Rewriting is what pre-commit
-        # detects.
-        entry: gofmt -l -w
-        language: system
-        types: [go]
-      - id: go-vet
-        name: go vet
-        entry: go vet ./...
-        language: system
-        types: [go]
-        pass_filenames: false
 
-  # JavaScript / TypeScript. Biome rather than eslint: one binary, no plugin
-  # matrix, no new entry in package.json. Through npx as a local hook — the
-  # biomejs/pre-commit environment installs the wrapper without its platform
-  # binary and dies. Rules go in biome.json; keep the formatter off unless the
-  # repo is ready for the reformat.
-  - repo: local
-    hooks:
-      - id: biome
-        name: biome
-        entry: npx --yes @biomejs/biome@2.5.7 ci --files-ignore-unknown=true --no-errors-on-unmatched
-        language: system
-        types_or: [javascript, jsx, ts, tsx, css]
-        # One biome over the whole file list: pre-commit otherwise splits it
-        # across parallel npx processes that race on the same cache.
-        require_serial: true
 
-  # Lua. From the published image: pre-commit's own `language: lua` needs
-  # luarocks on the runner, and the quality job only has Python. Declare the
-  # host's injected globals (ngx, core) in .luacheckrc or every one is a warning.
-  - repo: local
-    hooks:
-      - id: luacheck
-        name: luacheck
-        language: docker_image
-        # Folded so the digest fits in 120 columns; the fold rejoins the two
-        # lines with a single space, which is the separator `entry` wants.
-        entry: >-
-          pipelinecomponents/luacheck@sha256:29b50ed2cb99e4eea19522f0c9b3b104661437e0b5158921df2d111eb6c5af2e
-          luacheck
-        types: [lua]
 
-  # Terraform. fmt only — `terraform_validate` would need a `terraform init`
-  # (and a provider download) per directory, which is a CI job, not a hook.
-  #
-  # Needs a terraform binary, which only the terraform tier's code-quality.yml
-  # installs — but it only fires on *.tf, and *.tf is what selects that tier.
-  - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: bf9dd9c695ddaf238af36f179049202358ec22b7  # v1.108.1
-    hooks:
-      - id: terraform_fmt
 
   # Shell. Picks up extensionless scripts by shebang, so `bin/` entrypoints and
   # other extensionless scripts are covered too.

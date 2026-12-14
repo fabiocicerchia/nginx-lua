@@ -41,45 +41,92 @@ jobs:
       # download proportional to the repo's age.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      # One step per manifest the action understands, each skipped when the
-      # repo has no such file — so one shared file fits a Go repo, a Python
-      # repo and a repo with both. Hard-coding package.json here failed every
-      # repo without one ("could not measure package.json", exit 2).
+      # Which manifests declare anything to measure. depwatch exits 2 ("no
+      # dependencies found") on a manifest that exists but is empty — a
+      # stdlib-only pyproject.toml, a package.json that only holds scripts, a
+      # go.mod with no `require` — and that is a broken invocation to it, not a
+      # breached ratchet. The rules mirror depwatch's own: npm counts
+      # dependencies, devDependencies and optionalDependencies; Python counts
+      # [project] dependencies and every optional group.
       #
       # requirements.txt only where there is no pyproject.toml: in a packaged
       # repo the pins are the lock of what pyproject declares, and measuring
-      # both would count every dependency twice. Skips entirely in the template,
-      # which ships no manifest.
+      # both would count every dependency twice. Nothing is measured in the
+      # template, which ships no manifest.
+      - name: Find manifests with dependencies
+        id: probe
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re, tomllib
+
+          def has(path, test):
+              try:
+                  return bool(test(path))
+              except (OSError, ValueError):
+                  return False
+
+          def npm(p):
+              d = json.load(open(p))
+              keys = ("dependencies", "devDependencies", "optionalDependencies")
+              return any(d.get(k) for k in keys)
+
+          def pyproject(p):
+              proj = tomllib.load(open(p, "rb")).get("project", {})
+              groups = proj.get("optional-dependencies", {}).values()
+              return proj.get("dependencies") or any(groups)
+
+          def requirements(p):
+              lines = (line.split("#")[0].strip() for line in open(p))
+              return any(line and not line.startswith("-") for line in lines)
+
+          def gomod(p):
+              return re.search(r"^require\b", open(p).read(), re.M)
+
+          def terraform(p):
+              return 'provider "' in open(p).read()
+
+          found = {
+              "npm": has("package.json", npm),
+              "pyproject": has("pyproject.toml", pyproject),
+              "requirements": not os.path.exists("pyproject.toml")
+              and has("requirements.txt", requirements),
+              "gomod": has("go.mod", gomod),
+              "terraform": has(".terraform.lock.hcl", terraform),
+          }
+          for key, value in found.items():
+              print(f"{key}={str(value).lower()}")
+          PY
+
       - name: depwatch (package.json)
-        if: hashFiles('package.json') != ''
+        if: steps.probe.outputs.npm == 'true'
         uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
         with:
           manifest: package.json
           max-libyears-increase: 0
 
       - name: depwatch (pyproject.toml)
-        if: hashFiles('pyproject.toml') != ''
+        if: steps.probe.outputs.pyproject == 'true'
         uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
         with:
           manifest: pyproject.toml
           max-libyears-increase: 0
 
       - name: depwatch (requirements.txt)
-        if: hashFiles('requirements.txt') != '' && hashFiles('pyproject.toml') == ''
+        if: steps.probe.outputs.requirements == 'true'
         uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
         with:
           manifest: requirements.txt
           max-libyears-increase: 0
 
       - name: depwatch (go.mod)
-        if: hashFiles('go.mod') != ''
+        if: steps.probe.outputs.gomod == 'true'
         uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
         with:
           manifest: go.mod
           max-libyears-increase: 0
 
       - name: depwatch (.terraform.lock.hcl)
-        if: hashFiles('.terraform.lock.hcl') != ''
+        if: steps.probe.outputs.terraform == 'true'
         uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
         with:
           manifest: .terraform.lock.hcl

@@ -1,4 +1,10 @@
 # Managed centrally — edit the shared config, not this copy.
+#
+# Two jobs, not one: a secret found by gitleaks must not stop trivy from
+# reporting, or a pull request fixing one finding hides the other until the next
+# run. Both block the merge — trivy fails on fixable CRITICAL/HIGH findings
+# rather than only listing them in the Security tab, because a list nobody is
+# made to read is how the fleet's known CVEs went unpatched.
 name: security
 
 on:
@@ -10,26 +16,39 @@ on:
   workflow_dispatch:
 
 permissions:
-  pull-requests: read # gitleaks reads PR commits
   contents: read
-  security-events: write # upload the trivy SARIF to code scanning
 
 concurrency:
   group: security-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  scan:
+  secrets:
+    name: secret scan (gitleaks)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks reads the pull request's commits
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # every commit, not just the tip
 
       - name: gitleaks
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e  # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  vulns:
+    name: filesystem & dependency scan (trivy)
+    # A github-actions bump touches workflow files only; it cannot add a CVE.
+    if: ${{ !startsWith(github.head_ref, 'dependabot/github_actions/') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload the trivy SARIF to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       # osv-scanner is not here: supply-chain.yml runs it as a gate on every pull
       # request and daily, and a second, non-blocking copy only doubled the noise.

@@ -36,6 +36,7 @@ import os
 import re
 import sys
 import time
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -43,29 +44,38 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from functools import cache
+from http import HTTPStatus
 from pathlib import Path
 
 MIN_DAYS = 7
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "vendor"}
 WORKERS = 16
 RETRIES = 3
+# `require path version`: the two fields a go.mod pin line needs.
+GO_PIN_FIELDS = 2
 
 # A lookup's answer: (published, gone, private). `private` means the public
 # registry does not serve it, so there is nothing to judge.
 Answer = tuple[datetime | None, bool, bool]
 Lookup = Callable[[str, str], Answer]
+# One opener for every registry call; _get refuses anything but https.
+_OPENER = urllib.request.build_opener()
+
+# One pin to check: (lockfile, package, version, how to look it up).
+Job = tuple[Path, str, str, Lookup]
 
 
-class Unreachable(Exception):
+def emit(line: str) -> None:
+    """One line of output: a workflow command (`::error ...`) or the summary."""
+    sys.stdout.write(line + "\n")
+
+
+class UnreachableError(Exception):
     """The registry did not answer, after retries."""
 
 
 def uv_pins(lock: str) -> list[tuple[str, str]]:
     """PyPI packages in a uv.lock; the project itself, path and private-index deps are skipped."""
-    # Imported here, not at the top: ruff sorts tomllib as stdlib or third-party
-    # by each repo's target-version, so a top-level import drifts across the fleet.
-    import tomllib
-
     pkgs = tomllib.loads(lock).get("package", [])
     return [
         (p["name"], p["version"])
@@ -104,7 +114,7 @@ def go_pins(mod: str) -> list[tuple[str, str]]:
         else:
             kind = block
         fields = line.split()
-        if kind == "require" and len(fields) >= 2:
+        if kind == "require" and len(fields) >= GO_PIN_FIELDS:
             pins.append((fields[0], fields[1]))
         elif kind == "replace" and fields:
             replaced.add(fields[0])
@@ -115,16 +125,12 @@ def npm_pins(lock: str) -> list[tuple[str, str]]:
     """Registry packages in a v2/v3 package-lock.json; workspaces and links are skipped."""
     out = set()
     for path, p in json.loads(lock).get("packages", {}).items():
-        if "node_modules/" in path and p.get("resolved", "").startswith(
-            "https://registry.npmjs.org/"
-        ):
+        if "node_modules/" in path and p.get("resolved", "").startswith("https://registry.npmjs.org/"):
             out.add((path.rsplit("node_modules/", 1)[1], p["version"]))
     return sorted(out)
 
 
-def verdict(
-    released: datetime | None, gone: bool, now: datetime, min_days: int = MIN_DAYS
-) -> tuple[str, str] | None:
+def verdict(released: datetime | None, gone: bool, now: datetime, min_days: int = MIN_DAYS) -> tuple[str, str] | None:
     """`(kind, reason)` when a pin fails — kind is "gone", "undated" or "young" — or None."""
     if gone:
         return "gone", "yanked or removed from the registry"
@@ -138,20 +144,26 @@ def verdict(
 
 def _get(url: str) -> dict | None:
     """JSON from a registry; None on 404/410. Retries what a retry can fix."""
+    # Registries only. A file: or custom-scheme URL reaching urlopen is the case
+    # bandit's S310 exists for; every caller builds from an https:// base, and
+    # this makes that a guarantee rather than a convention.
+    if not url.startswith("https://"):
+        raise ValueError(f"refusing a non-https registry URL: {url}")
     for attempt in range(RETRIES):
         try:
-            with urllib.request.urlopen(url, timeout=30) as r:
+            with _OPENER.open(url, timeout=30) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
-            if e.code in (404, 410):
+            if e.code in (HTTPStatus.NOT_FOUND, HTTPStatus.GONE):
                 return None
-            if e.code != 429 and e.code < 500:
-                raise Unreachable(f"HTTP {e.code}") from e
+            retryable = e.code == HTTPStatus.TOO_MANY_REQUESTS or e.code >= HTTPStatus.INTERNAL_SERVER_ERROR
+            if not retryable:
+                raise UnreachableError(f"HTTP {e.code}") from e
             err: Exception = e
         except (urllib.error.URLError, TimeoutError) as e:
             err = e
         time.sleep(2**attempt)
-    raise Unreachable(str(err))
+    raise UnreachableError(str(err))
 
 
 def pypi(name: str, version: str) -> Answer:
@@ -215,15 +227,13 @@ def main() -> int:
     for lock in find_locks(root):
         parse, lookup = _parser(lock.name)
         rel = lock.relative_to(root)
-        jobs += [
-            (rel, name, version, lookup) for name, version in parse(lock.read_text())
-        ]
+        jobs += [(rel, name, version, lookup) for name, version in parse(lock.read_text())]
 
-    def check(job):
+    def check(job: Job) -> tuple[Job, Answer | None, UnreachableError | None]:
         _rel, name, version, lookup = job
         try:
             return job, lookup(name, version), None
-        except Unreachable as e:
+        except UnreachableError as e:
             return job, None, e
 
     failures = warnings = 0
@@ -232,7 +242,7 @@ def main() -> int:
             where = f"file={rel}::{name}@{version}"
             if err:
                 warnings += 1
-                print(f"::warning {where}: registry unreachable ({err})")
+                emit(f"::warning {where}: registry unreachable ({err})")
                 continue
             released, gone, private = answer
             if private:
@@ -243,11 +253,11 @@ def main() -> int:
             kind, reason = found
             if kind == "young" and age_is_warning:
                 warnings += 1
-                print(f"::warning {where}: {reason} (a Dependabot security update)")
+                emit(f"::warning {where}: {reason} (a Dependabot security update)")
             else:
                 failures += 1
-                print(f"::error {where}: {reason}")
-    print(f"{len(jobs)} pins checked, {failures} failed, {warnings} warned")
+                emit(f"::error {where}: {reason}")
+    emit(f"{len(jobs)} pins checked, {failures} failed, {warnings} warned")
     return 1 if failures else 0
 
 
