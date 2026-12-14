@@ -1,0 +1,22 @@
+# On Dependabot's pull requests against deps/, regenerates every file derived from
+# those versions and pushes it to the branch (see bin/dependency-sync.sh).
+
+name: dependency-sync
+
+on:
+  pull_request:
+    paths: ["deps/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+
+      - run: bin/dependency-sync.sh
