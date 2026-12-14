@@ -31,20 +31,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: osv-scanner
-        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932  # v2.7.1
-        continue-on-error: true
-        with:
-          scan-args: |-
-            --recursive
-            ./
-
+      # osv-scanner is not here: supply-chain.yml runs it as a gate on every pull
+      # request and daily, and a second, non-blocking copy only doubled the noise.
       - name: trivy filesystem
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
           scanners: vuln,misconfig,secret
+          # Fixtures and examples are often wrong on purpose (a linter's golden
+          # cases, a demo of what not to do) and are not what the repo ships.
+          skip-dirs: examples,testdata,tests/golden,tests/fixtures
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           format: sarif
@@ -78,7 +75,13 @@ jobs:
             echo "::notice::FOSSA_API_KEY not configured — skipping license scan."
             exit 0
           fi
-          curl -fsSL https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
+          # Pinned to a commit so the script is a fixed, reviewable artifact (it
+          # still installs the latest fossa release — the binary is not pinned).
+          # Downloaded first so a truncated fetch fails here instead of half-running.
+          rev=10e2abc671d51ed671486da984d0fe601fa434d3
+          curl -fsSL -o "$RUNNER_TEMP/fossa-install.sh" \
+            "https://raw.githubusercontent.com/fossas/fossa-cli/$rev/install-latest.sh"
+          bash "$RUNNER_TEMP/fossa-install.sh"
           fossa analyze
           # Fails the job on a policy violation: copyleft in a permissive repo,
           # or a dependency with no resolvable license.

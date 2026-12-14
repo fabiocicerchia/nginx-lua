@@ -12,10 +12,15 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
     hooks:
-      # Whitespace and line endings.
+      # Whitespace and line endings. Fixtures and build output are byte-exact on
+      # purpose — a golden file is what a tool must produce, a dist/ bundle is
+      # what a bundler did — so "fixing" them breaks the test or the build.
       - id: trailing-whitespace
+        exclude: (^|/)(dist|testdata|tests/golden|tests/fixtures)/
       - id: end-of-file-fixer
+        exclude: (^|/)(dist|testdata|tests/golden|tests/fixtures)/
       - id: mixed-line-ending
+        exclude: (^|/)(dist|testdata|tests/golden|tests/fixtures)/
       # A UTF-8 BOM makes a shebang unreadable and a JSON parser choke, and it
       # is invisible in every diff view — strip it rather than debug it.
       - id: fix-byte-order-marker
@@ -31,9 +36,9 @@ repos:
         args: [--allow-multiple-documents]
         exclude: (^|/)templates/|^mkdocs\.yml$
       - id: check-json
-        # A TypeScript project keeps comments in tsconfig.json (JSONC), which is
-        # not JSON — exclude it there:
-        # exclude: ^tsconfig.*\.json$
+        # tsconfig.json and VS Code's settings are JSONC — comments allowed — so
+        # a strict JSON parser rejects valid files. Off for those two names.
+        exclude: (^|/)(tsconfig.*\.json|\.vscode/.*\.json)$
       - id: check-toml
       # Python only (types: [python]) — a no-op in a repo with no .py files, so
       # it stays in the baseline rather than the language block below.
@@ -49,7 +54,10 @@ repos:
       - id: check-illegal-windows-names
       - id: check-symlinks
       - id: destroyed-symlinks
-      - id: forbid-submodules
+      # New ones only: a deliberate submodule (a Helm chart's `.upstream`, a data
+      # repo pinning the API it builds) is a decision already made, and the
+      # blanket `forbid-submodules` failed every repo that had made it.
+      - id: forbid-new-submodules
       - id: check-vcs-permalinks
 
       # A script without its executable bit does not run.
@@ -167,7 +175,10 @@ repos:
         name: biome
         entry: npx --yes @biomejs/biome@2.5.7 ci --files-ignore-unknown=true --no-errors-on-unmatched
         language: system
-        types_or: [javascript, jsx, ts, tsx]
+        types_or: [javascript, jsx, ts, tsx, css]
+        # One biome over the whole file list: pre-commit otherwise splits it
+        # across parallel npx processes that race on the same cache.
+        require_serial: true
 
   # Lua. From the published image: pre-commit's own `language: lua` needs
   # luarocks on the runner, and the quality job only has Python. Declare the
@@ -214,6 +225,9 @@ repos:
     rev: 2eece55955ced00200be9729e9728cb7dacca505  # v2.15.1
     hooks:
       - id: hadolint-docker
+        # Examples and fixtures are often wrong on purpose — a linter's demo
+        # input, a golden case — and are not images anyone builds.
+        exclude: (^|/)(examples|testdata|tests/golden|tests/fixtures)/
 
   # Flags energy-wasteful patterns (busy loops, every-minute crons, SELECT *,
   # unpinned full-fat base images, missing k8s resource limits, ...). Gating in

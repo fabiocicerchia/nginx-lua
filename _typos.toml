@@ -15,7 +15,7 @@ extend-ignore-re = ["/commit/[0-9a-f]{7,40}", "\\[[0-9a-f]{7,40}\\]"]
 
 [default.extend-words]
 # The vim modeline `set noet` — short for `noexpandtab`, not a misspelt "note".
-# CLAUDE.md names it while explaining this very file, so the guidance trips the
+# AGENTS.md names it while explaining this very file, so the guidance trips the
 # checker it describes.
 noet = "noet"
 # Neovim's `:enew`, which opens an empty buffer. Not a misspelt "new".

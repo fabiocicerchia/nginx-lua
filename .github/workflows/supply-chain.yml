@@ -5,9 +5,10 @@
 # the 7-day cooldown Dependabot keeps, or yanked from its registry since. The
 # logic lives in the skeleton's supply-chain action; this file only says when.
 #
-# In the skeleton the step points at `./.github/actions/supply-chain`, so a pull
-# request here tests the action it changes. sync-fleet.sh rewrites it to the
-# latest release's SHA on the way out, and Dependabot keeps it moving from there.
+# The step points at `./.github/actions/supply-chain` everywhere: in the skeleton
+# a pull request tests the action it changes, and in a fleet repo the action is a
+# vendored copy check-drift.sh keeps in step (repo-skeleton is private, and a
+# public repo cannot call an action that lives in a private one).
 #
 # Daily as well as on pull requests: a pin that passed last week fails today if
 # its release has since been yanked, and that is exactly when you want to know.
@@ -35,8 +36,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       # Template-only, like ci.yml's guard: check-drift.sh exists only in the
-      # skeleton, so in a fleet repo this is skipped and the action is not here.
+      # skeleton, and the action's tests are not vendored with it.
       - if: hashFiles('check-drift.sh') != ''
         run: python3 .github/actions/supply-chain/test_lock_age.py
 
-      - uses: fabiocicerchia/repo-skeleton/.github/actions/supply-chain@1ade517c0a6079a0309c606c036c95859d1ecc41  # v1.4.0
+      - uses: ./.github/actions/supply-chain

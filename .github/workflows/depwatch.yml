@@ -41,13 +41,46 @@ jobs:
       # download proportional to the repo's age.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      # One step per manifest — the action takes one. Swap `manifest` for this
-      # repo's own: go.mod, pyproject.toml, package.json, .terraform.lock.hcl.
+      # One step per manifest the action understands, each skipped when the
+      # repo has no such file — so one shared file fits a Go repo, a Python
+      # repo and a repo with both. Hard-coding package.json here failed every
+      # repo without one ("could not measure package.json", exit 2).
       #
-      # Skips only in the template, which ships no manifest. check-drift.sh is
-      # template-only. Step level, not job level: hashFiles needs the checkout.
-      - uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
-        if: hashFiles('check-drift.sh') == ''
+      # requirements.txt only where there is no pyproject.toml: in a packaged
+      # repo the pins are the lock of what pyproject declares, and measuring
+      # both would count every dependency twice. Skips entirely in the template,
+      # which ships no manifest.
+      - name: depwatch (package.json)
+        if: hashFiles('package.json') != ''
+        uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
         with:
           manifest: package.json
+          max-libyears-increase: 0
+
+      - name: depwatch (pyproject.toml)
+        if: hashFiles('pyproject.toml') != ''
+        uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
+        with:
+          manifest: pyproject.toml
+          max-libyears-increase: 0
+
+      - name: depwatch (requirements.txt)
+        if: hashFiles('requirements.txt') != '' && hashFiles('pyproject.toml') == ''
+        uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
+        with:
+          manifest: requirements.txt
+          max-libyears-increase: 0
+
+      - name: depwatch (go.mod)
+        if: hashFiles('go.mod') != ''
+        uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
+        with:
+          manifest: go.mod
+          max-libyears-increase: 0
+
+      - name: depwatch (.terraform.lock.hcl)
+        if: hashFiles('.terraform.lock.hcl') != ''
+        uses: fabiocicerchia/depwatch@30cde77c2137028bf82a6a9587e5094686ba0d1a  # v1.6.6
+        with:
+          manifest: .terraform.lock.hcl
           max-libyears-increase: 0
