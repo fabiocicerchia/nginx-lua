@@ -1,0 +1,37 @@
+# Managed centrally — edit the shared config, not this copy.
+#
+# A checkout and pre-commit, deliberately. This job used to run
+# editorconfig-checker, actionlint and typos as CI-only steps ahead of
+# pre-commit, fail-fast — so `pre-commit run --all-files` could not reproduce
+# the gate, and a typo meant none of the hooks ran at all. All three publish
+# official pre-commit hooks and now live in .pre-commit-config.yaml, which makes
+# `make lint` a true predictor of this workflow. Add a step here only for
+# something that genuinely has no hook.
+name: code-quality
+
+on:
+  # No push trigger: the pull request already ran this on the identical
+  # tree. What a merge cannot tell you, the schedule below can.
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # No config means this job would go green having checked nothing — which
+      # is what 12 repos did for weeks. Missing config is a finding, not a pass.
+      - name: require a pre-commit config
+        run: test -f .pre-commit-config.yaml
+
+      - name: pre-commit
+        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd  # v3.0.1

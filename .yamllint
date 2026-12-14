@@ -1,0 +1,23 @@
+# yamllint's defaults are not this fleet's: .editorconfig sets 120 columns
+# (FC-GEN-045), and most long lines are SHA-pinned `uses:` with the tag in a
+# trailing comment, which cannot wrap. Written into a repo only when it has none
+# (SEED_ONLY in check-drift.sh): which rules a repo relaxes is its own call.
+extends: default
+
+rules:
+  line-length:
+    max: 120
+  # Workflows and config here do not open with `---`.
+  document-start: disable
+  # `on:` is GitHub Actions' key, not a boolean.
+  truthy:
+    allowed-values: ["true", "false", "on"]
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  # check-drift.sh's `# >>> tier:NAME` markers sit at list-item depth, whatever
+  # the next line's indentation.
+  comments-indentation: disable
+  # `{ a: 1 }` is how the fleet writes a flow mapping.
+  braces:
+    max-spaces-inside: 1
