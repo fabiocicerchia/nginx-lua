@@ -39,6 +39,12 @@ trim_trailing_whitespace = false
 max_line_length = off
 indent_size = unset
 
+# Gherkin scenarios are prose too: a Given/When/Then step is one sentence, and
+# wrapping it changes the step. 45 spec files in one repo tripped the 120-column
+# rule the moment it arrived.
+[*.feature]
+max_line_length = off
+
 # Legal text, laid out by its author. Reformatting it to satisfy a linter is not
 # a change anyone should make.
 [{LICENSE,NOTICE}]

@@ -47,7 +47,8 @@ jobs:
       # go.mod with no `require` — and that is a broken invocation to it, not a
       # breached ratchet. The rules mirror depwatch's own: npm counts
       # dependencies, devDependencies and optionalDependencies; Python counts
-      # [project] dependencies and every optional group.
+      # [project] dependencies and every optional group, but only entries that
+      # state a version — `pytest` alone is not measured, `pytest>=8` is.
       #
       # requirements.txt only where there is no pyproject.toml: in a packaged
       # repo the pins are the lock of what pyproject declares, and measuring
@@ -70,14 +71,27 @@ jobs:
               keys = ("dependencies", "devDependencies", "optionalDependencies")
               return any(d.get(k) for k in keys)
 
+          # depwatch only measures an entry that states a version
+          # (`requests>=2.31`, `pytest==8.3`); a bare `pytest` is not counted.
+          versioned = re.compile(r"^[A-Za-z0-9._-]+\s*(\[[^\]]*\])?\s*(==|~=|>=|<=|>|<|!=)?\s*[^,\s;]*\d")
+
           def pyproject(p):
-              proj = tomllib.load(open(p, "rb")).get("project", {})
-              groups = proj.get("optional-dependencies", {}).values()
-              return proj.get("dependencies") or any(groups)
+              doc = tomllib.load(open(p, "rb"))
+              poetry = doc.get("tool", {}).get("poetry", {})
+              if poetry:
+                  tables = [poetry.get("dependencies", {})]
+                  tables += [g.get("dependencies", {}) for g in poetry.get("group", {}).values()]
+                  return any(k.lower() != "python" for t in tables for k in t)
+              proj = doc.get("project", {})
+              specs = list(proj.get("dependencies", []))
+              for group in proj.get("optional-dependencies", {}).values():
+                  specs += group
+              return any(versioned.match(s.split(";")[0].strip()) for s in specs)
 
           def requirements(p):
               lines = (line.split("#")[0].strip() for line in open(p))
-              return any(line and not line.startswith("-") for line in lines)
+              ops = re.compile(r"^[A-Za-z0-9._-]+\s*(\[[^\]]*\])?\s*(==|~=|>=|<=|>|<|!=)\s*\S*\d")
+              return any(ops.match(line) for line in lines)
 
           def gomod(p):
               return re.search(r"^require\b", open(p).read(), re.M)
