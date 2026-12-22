@@ -8,6 +8,7 @@ the GitHub API to get the latest tags and commits.
 """
 
 import hashlib
+import os
 import re
 import sys
 from pathlib import Path
@@ -16,6 +17,12 @@ from urllib.parse import urlparse
 import requests
 
 from deps_manifest import DEPENDENCIES
+
+
+def github_api_headers():
+    """Authenticate GitHub API calls when GITHUB_TOKEN is set: anonymous ones share a low rate limit per IP."""
+    token = os.environ.get("GITHUB_TOKEN")
+    return {"Authorization": f"Bearer {token}"} if token else {}
 
 
 def compute_sha256(url):
@@ -140,6 +147,7 @@ def get_stream_lua_commit_for_api_version(required_version):
     resp = requests.get(
         f"https://api.github.com/repos/{owner_repo}/commits",
         params={"path": api_path, "per_page": 100},
+        headers=github_api_headers(),
         timeout=30,
     )
     resp.raise_for_status()
@@ -180,7 +188,7 @@ def get_latest_commit(repo_url):
     """Get the latest commit SHA from a GitHub repository's default branch via API."""
     owner_repo = github_owner_repo(repo_url)
     url = f"https://api.github.com/repos/{owner_repo}/commits"
-    resp = requests.get(url, params={"per_page": 1}, timeout=30)
+    resp = requests.get(url, params={"per_page": 1}, headers=github_api_headers(), timeout=30)
     resp.raise_for_status()
 
     commits = resp.json()
