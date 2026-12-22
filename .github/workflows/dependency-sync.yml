@@ -20,3 +20,5 @@ jobs:
           ref: ${{ github.head_ref }}
 
       - run: bin/dependency-sync.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
