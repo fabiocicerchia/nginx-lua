@@ -5,3 +5,4 @@
 SECURITY.md                         # the repo's supply-chain security policy
 .github/workflows/docker-build.yml  # images are built per nginx/OS matrix by its own pipeline
 .github/workflows/publish.yml       # images are built per nginx/OS matrix by its own pipeline
+.github/dependabot.yml  # tracks the nginx versions the images are built from (deps/), daily and without a cooldown

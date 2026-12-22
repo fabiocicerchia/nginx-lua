@@ -40,7 +40,7 @@ TAG_VER=$(shell date +'v1.%Y%m%d.%H%M%S')
 
 SUPPORTED_NGINX_VER_MAINLINE=$(shell cat supported_versions | grep nginx_mainline | cut -d= -f2)
 SUPPORTED_NGINX_VER_STABLE=$(shell cat supported_versions | grep nginx_stable | cut -d= -f2)
-UPSTREAM_NGINX_VER_MAINLINE=$(shell curl -s https://api.github.com/repos/nginx/docker-nginx/tags | grep '"name"' | head -n 1 | cut -d '"' -f 4)
+UPSTREAM_NGINX_VER_MAINLINE=$(shell sed -n 's/^FROM nginx://p' deps/nginx-mainline/Dockerfile)
 
 amd64_distros=$(addprefix amd64-, $(DISTROS))
 arm64_distros=$(addprefix arm64-, $(DISTROS))
@@ -321,7 +321,9 @@ generate-dockerfiles: ## generate all dockerfiles
 	./bin/generate-dockerfiles.py
 
 generate-deps-env: ## generate .env for dependencies
-	./bin/generate-deps-env.py | tee ./src/.env.dist
+	@# No pipe into the target: it would hide a failure and truncate the file
+	./bin/generate-deps-env.py > ./src/.env.dist.tmp || { rm -f ./src/.env.dist.tmp; exit 1; }
+	mv ./src/.env.dist.tmp ./src/.env.dist
 
 generate-fossa-deps: ## regenerate fossa-deps.yml from src/.env.dist
 	./bin/generate-fossa-deps.py

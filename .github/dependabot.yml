@@ -1,66 +1,91 @@
-# Managed centrally — edit the shared config, not this copy. Language tiers
-# (overlays/{go,python,node}/.github/dependabot.yml) each append their own
-# ecosystem's entry to this file in a matching repo. A `# >>> tier:NAME` block is
-# kept only in a repo with that tier: the docker entry needs a Dockerfile-named
-# file at the root (Dockerfile, tools.Dockerfile, Dockerfile.dev), and on a
-# repo without one Dependabot reports a failed run every week.
-#
-# The only bot watching dependencies here. Renovate used to watch
-# `github-actions` as well, which meant two pull requests per bump -- one
-# auto-merged, the other going stale. Dependabot is native to GitHub, needs no
-# app install per repo, and `apply-settings.sh` already manages the alerts half,
-# so it wins on simplicity. It does SHA-pin updates for Actions and digest
-# updates for Docker, so nothing was lost.
-#
-# Dependabot *alerts* and *security updates* are a separate product, toggled
-# through the API by `apply-settings.sh`. They never overlapped with Renovate.
-#
-# Every entry carries a 7-day cooldown: a hijacked release is usually caught and
-# pulled within days, so nothing younger than a week is proposed. The cooldown
-# only governs Dependabot's own pull requests, so supply-chain.yml holds the
-# lockfiles to the same rule. One grouped pull request per ecosystem, on Sunday:
-# at most one per ecosystem a week, and a bump that breaks one ecosystem does
-# not hold up the others.
+# Dependabot dependency update configuration
+# Ref: NIS2 Article 21(2)(d) - supply chain security
+# Ref: Cyber Resilience Act Article 47 - SBOM and dependency tracking
+
 version: 2
 updates:
-  # Keep GitHub Actions pinned versions fresh. Grouped: without `groups` this is
-  # one pull request per action per week.
-  - package-ecosystem: github-actions
-    directory: /
+  # Versions the images are built from (deps/). .github/workflows/dependency-sync.yml
+  # regenerates the files derived from them on each of these pull requests.
+  # README.md promises nginx releases the day after: both nginx entries run every day
+  # ("daily" skips weekends) and opt out of the default 3-day cooldown.
+  - package-ecosystem: "docker"
+    directory: "/deps/nginx-mainline"
     schedule:
-      interval: weekly
-      day: sunday
+      interval: "cron"
+      cronjob: "17 6 * * *"
     cooldown:
-      default-days: 7
+      default-days: 0
+
+  # Mainline releases share the nginx image and are newer: stay on this stable series.
+  - package-ecosystem: "docker"
+    directory: "/deps/nginx-stable"
+    schedule:
+      interval: "cron"
+      cronjob: "17 6 * * *"
+    cooldown:
+      default-days: 0
+    ignore:
+      - dependency-name: "nginx"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: "docker"
+    directory: "/deps/distros"
+    schedule:
+      interval: "daily"
     groups:
+      distros:
+        patterns: ["*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/deps/modules"
+    schedule:
+      interval: "daily"
+    ignore:
+      # OpenResty's release branches (v1251, ...) read as version 1251: no real version
+      # is that high. luajit2's v2.1-<date> tags read as <date> too, so luajit2 is
+      # never proposed: bump it by hand in deps/modules/modules.yml.
+      - dependency-name: "openresty/*"
+        versions: [">= 1000"]
+    groups:
+      modules:
+        patterns: ["*"]
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    reviewers:
+      - "fabiocicerchia"
+    commit-message:
+      prefix: "docker"
+
+  - package-ecosystem: "docker"
+    directory: "/src"
+    schedule:
+      interval: "daily"
+    reviewers:
+      - "fabiocicerchia"
+    commit-message:
+      prefix: "docker"
+
+  - package-ecosystem: "pip"
+    directory: "/bin"
+    schedule:
+      interval: "weekly"
+    reviewers:
+      - "fabiocicerchia"
+    commit-message:
+      prefix: "pip"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    reviewers:
+      - "fabiocicerchia"
+    commit-message:
+      prefix: "ci"
+    groups:
+      # Everything else rides in one pull request rather than one each.
       actions:
         patterns: ["*"]
-
-  # Base images are pinned by digest, so a tag moving no longer reaches the
-  # build. That is the point of the pin -- and the reason this entry is not
-  # optional: without something bumping the digest, pinning trades a moving
-  # base image for a stale one, which is the worse of the two.
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-      day: sunday
-    cooldown:
-      default-days: 7
-    groups:
-      docker:
-        patterns: ["*"]
-
-  # A language tier (overlays/{go,python,node}) appends its own ecosystem below,
-  # grouped and cooled the same way. Any other ecosystem
-  # (cargo, bundler, maven, composer, nuget, terraform, ...) is added per repo:
-  # - package-ecosystem: cargo
-  #   directory: /
-  #   schedule:
-  #     interval: weekly
-  #     day: sunday
-  #   cooldown:
-  #     default-days: 7
-  #   groups:
-  #     cargo:
-  #       patterns: ["*"]
