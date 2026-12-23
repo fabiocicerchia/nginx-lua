@@ -10,8 +10,9 @@
 # vendored copy check-drift.sh keeps in step (repo-skeleton is private, and a
 # public repo cannot call an action that lives in a private one).
 #
-# Daily as well as on pull requests: a pin that passed last week fails today if
-# its release has since been yanked, and that is exactly when you want to know.
+# Weekly as well as on pull requests: a pin that passed when it was merged fails
+# later if its release has since been yanked or found malicious. Mondays, with
+# the other scheduled scans.
 name: supply-chain
 
 on:
@@ -19,7 +20,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 6 * * 1"
   workflow_dispatch:
 
 permissions:
