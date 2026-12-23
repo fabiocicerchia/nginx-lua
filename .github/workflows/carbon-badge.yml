@@ -12,7 +12,8 @@
 name: carbon-badge
 
 on:
-  schedule: [{ cron: "17 2 * * 1" }]
+  schedule:
+    - cron: "17 2 * * 1"
   workflow_dispatch:
 
 permissions:

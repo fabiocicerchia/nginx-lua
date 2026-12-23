@@ -1,7 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in this repo. `CLAUDE.md` only imports
-this file, so every agent reads the same instructions.
+Guidance for AI coding agents working in this repo.
 
 ## Project
 

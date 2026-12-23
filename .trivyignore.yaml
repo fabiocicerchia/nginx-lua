@@ -9,22 +9,30 @@ misconfigurations:
       - ".clusterfuzzlite/**"
       - "deps/**"
     expired_at: 2027-06-30
-    statement: The nginx master process starts as root and drops its workers. nginx/ is the archive of generated Dockerfiles.
+    statement: >-
+      The nginx master process starts as root and drops its workers.
+      nginx/ is the archive of generated Dockerfiles.
   - id: DS-0010
     paths:
       - "nginx/**"
       - "src/**"
     expired_at: 2027-06-30
-    statement: The nginx master process starts as root and drops its workers. nginx/ is the archive of generated Dockerfiles.
+    statement: >-
+      The nginx master process starts as root and drops its workers.
+      nginx/ is the archive of generated Dockerfiles.
   - id: DS-0015
     paths:
       - "nginx/**"
       - "src/**"
     expired_at: 2027-06-30
-    statement: The nginx master process starts as root and drops its workers. nginx/ is the archive of generated Dockerfiles.
+    statement: >-
+      The nginx master process starts as root and drops its workers.
+      nginx/ is the archive of generated Dockerfiles.
   - id: DS-0019
     paths:
       - "nginx/**"
       - "src/**"
     expired_at: 2027-06-30
-    statement: The nginx master process starts as root and drops its workers. nginx/ is the archive of generated Dockerfiles.
+    statement: >-
+      The nginx master process starts as root and drops its workers.
+      nginx/ is the archive of generated Dockerfiles.

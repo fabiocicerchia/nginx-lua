@@ -225,7 +225,10 @@ def main() -> int:
     age_is_warning = os.environ.get("AGE_IS_WARNING") == "true"
     jobs = []
     for lock in find_locks(root):
-        parse, lookup = _parser(lock.name)
+        parser = _parser(lock.name)
+        if parser is None:
+            continue
+        parse, lookup = parser
         rel = lock.relative_to(root)
         jobs += [(rel, name, version, lookup) for name, version in parse(lock.read_text())]
 
@@ -240,7 +243,7 @@ def main() -> int:
     with ThreadPoolExecutor(WORKERS) as pool:
         for (rel, name, version, _), answer, err in pool.map(check, jobs):
             where = f"file={rel}::{name}@{version}"
-            if err:
+            if err or answer is None:
                 warnings += 1
                 emit(f"::warning {where}: registry unreachable ({err})")
                 continue

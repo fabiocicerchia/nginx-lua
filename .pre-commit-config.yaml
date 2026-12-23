@@ -12,7 +12,13 @@
 # nginx/ holds the generated Dockerfile of every image ever released and
 # docs/metadata/ the inspect output of each. docs/lua-nginx-module/ is a copy of
 # the upstream manual, and patches and licences are byte-exact. Rewriting any of them changes a record, not the code.
-exclude: ^(nginx|docs/metadata|docs/lua-nginx-module|docs/benchmarks/reports|src/licenses)/|^src/\.env\.dist$|\.patch$|^LICENSE\.md$
+exclude: |
+  (?x)(
+    ^(nginx|docs/metadata|docs/lua-nginx-module|docs/benchmarks/reports|src/licenses)/|
+    ^src/\.env\.dist$|
+    \.patch$|
+    ^LICENSE\.md$
+  )
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
@@ -159,10 +165,6 @@ repos:
         exclude: ^\.github/actions/
       - id: ruff-format
         exclude: ^\.github/actions/
-
-
-
-
 
   # Shell. Picks up extensionless scripts by shebang, so `bin/` entrypoints and
   # other extensionless scripts are covered too.
