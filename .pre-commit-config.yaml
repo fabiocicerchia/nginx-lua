@@ -8,6 +8,11 @@
 # identical in every repo. Keep the language blocks the project actually needs
 # and delete the rest — a hook for a language the repo does not contain costs an
 # environment install on every CI run and checks nothing.
+#
+# nginx/ holds the generated Dockerfile of every image ever released and
+# docs/metadata/ the inspect output of each. docs/lua-nginx-module/ is a copy of
+# the upstream manual, and patches and licences are byte-exact. Rewriting any of them changes a record, not the code.
+exclude: ^(nginx|docs/metadata|docs/lua-nginx-module|docs/benchmarks/reports|src/licenses)/|^src/\.env\.dist$|\.patch$|^LICENSE\.md$
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
@@ -16,6 +21,7 @@ repos:
       # purpose — a golden file is what a tool must produce, a dist/ bundle is
       # what a bundler did — so "fixing" them breaks the test or the build.
       - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
         exclude: (^|/)(dist|testdata|tests/golden|tests/fixtures)/
       - id: end-of-file-fixer
         exclude: (^|/)(dist|testdata|tests/golden|tests/fixtures)/
@@ -63,6 +69,8 @@ repos:
       # A script without its executable bit does not run.
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
+        # The Dockerfiles set the mode on these when they copy them.
+        exclude: ^src/
 
       - id: detect-private-key
       - id: detect-aws-credentials

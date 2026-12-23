@@ -5,6 +5,16 @@ ignored:
   # gets rebuilt weekly; the digest pin on FROM is what actually pins the build.
   - DL3008  # Pin versions in apt-get install (apt-get install <pkg>=<version>)
   - DL3018  # Pin versions in apk add (apk add <pkg>=<version>)
+  # Existing findings in the image templates. Changing them rebuilds every image.
+  - DL3004
+  - DL3006
+  - DL3025
+  - DL3032
+  - DL3033
+  - DL3040
+  - DL3041
+  - DL3045
+  - DL4006
 
 trustedRegistries:
   - docker.io

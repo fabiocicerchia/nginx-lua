@@ -235,7 +235,7 @@ ENV PKG_RELEASE     1~$DISTRO_VER
 # -O2                       Recommended optimizations
 # -fstack-protector-strong  Stack smashing protector
 # -Wformat                  Check calls to make sure that the arguments supplied have types appropriate to the format string specified
-# -Werror=format-security   Reject potentially unsafe format string arguents
+# -Werror=format-security   Reject potentially unsafe format string arguments
 # -U_FORTIFY_SOURCE         Unset _FORTIFY_SOURCE before defining it (turns out that some gcc builds, depends on the distro, set _FORTIFY_SOURCE internally)
 # -Wp,-D_FORTIFY_SOURCE=2   Run-time buffer overflow detection
 # -fPIC                     No text relocations
@@ -537,7 +537,7 @@ RUN set -x \
 #     " \
 #     && case "$dpkgArch" in \
 #         amd64|arm64) \
-# # arches officialy built by upstream
+# # arches officially built by upstream
 #             echo "deb [signed-by=$NGINX_GPGKEY_PATH] https://nginx.org/packages/mainline/debian/ bookworm nginx" >> /etc/apt/sources.list.d/nginx.list \
 #             && apt-get update \
 #             ;; \

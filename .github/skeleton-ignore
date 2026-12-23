@@ -6,3 +6,5 @@ SECURITY.md                         # the repo's supply-chain security policy
 .github/workflows/docker-build.yml  # images are built per nginx/OS matrix by its own pipeline
 .github/workflows/publish.yml       # images are built per nginx/OS matrix by its own pipeline
 .github/dependabot.yml  # tracks the nginx versions the images are built from (deps/), daily and without a cooldown
+.pre-commit-config.yaml  # leaves out nginx/ and docs/metadata/, the generated archive of every release
+.hadolint.yaml  # also accepts what these images already do, listed in the file

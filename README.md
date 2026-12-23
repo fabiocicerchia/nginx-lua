@@ -607,11 +607,11 @@ $ docker inspect fabiocicerchia/nginx-lua:1-alpine | jq '.[].Config.Labels'
 
 ## nginx vs nginx-lua vs openresty
 
-More details about the benchark can be found in [docs/benchmarks/different_images](docs/benchmarks/different_images).
+More details about the benchmark can be found in [docs/benchmarks/different_images](docs/benchmarks/different_images).
 
 ## nginx-lua different distro
 
-More details about the benchark can be found in [docs/benchmarks/distros](docs/benchmarks/distros).
+More details about the benchmark can be found in [docs/benchmarks/distros](docs/benchmarks/distros).
 
 ## Extras
 

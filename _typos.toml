@@ -1,3 +1,7 @@
+[files]
+# Legal text, kept as its author wrote it, and generated Dockerfiles.
+extend-exclude = ["LICENSE.md", "Dockerfile"]
+
 # crate-ci/typos runs as a pre-commit hook (see .pre-commit-config.yaml), so
 # `make lint` reproduces a failure here exactly as CI sees it.
 #
@@ -14,6 +18,14 @@
 extend-ignore-re = ["/commit/[0-9a-f]{7,40}", "\\[[0-9a-f]{7,40}\\]"]
 
 [default.extend-words]
+# A standard spelling.
+writeable = "writeable"
+# SystemTap, as in the `--stap` flag.
+stap = "stap"
+# Half of "HELLO", in a regex example.
+HEL = "HEL"
+# Half of "hello", fed to a hash in two updates.
+hel = "hel"
 # The vim modeline `set noet` — short for `noexpandtab`, not a misspelt "note".
 # AGENTS.md names it while explaining this very file, so the guidance trips the
 # checker it describes.
