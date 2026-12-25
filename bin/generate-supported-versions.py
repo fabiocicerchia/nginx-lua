@@ -16,7 +16,9 @@ FROM_LINE = re.compile(r"^FROM\s+([^:\s]+):(\S+)", re.MULTILINE)
 
 def image_tags(manifest):
     """Return {image: tag} for the FROM lines of deps/<manifest>/Dockerfile."""
-    return dict(FROM_LINE.findall((REPO_ROOT / "deps" / manifest / "Dockerfile").read_text()))
+    return dict(
+        FROM_LINE.findall((REPO_ROOT / "deps" / manifest / "Dockerfile").read_text())
+    )
 
 
 def main():

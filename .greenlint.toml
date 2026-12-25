@@ -1,0 +1,6 @@
+# Existing files with a finding nobody has acted on yet. New files are scanned:
+# fix a file and take it off this list, rather than adding one.
+ignore = [
+  "deps/distros/Dockerfile",  # GL006
+  "docker-compose.test.yml",  # GL034
+]

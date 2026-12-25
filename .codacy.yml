@@ -1,2 +1,5 @@
 exclude_paths:
   - "nginx/**"
+  # Shared files, linted where they are maintained (repo-skeleton).
+  - ".github/actions/supply-chain/**"
+  - ".github/PULL_REQUEST_TEMPLATE.md"

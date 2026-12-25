@@ -1,0 +1,22 @@
+# Managed centrally — edit the shared config, not this copy.
+#
+# This directory is vendored into every fleet repo. Ruff lints a file by the
+# config closest to it, so this one makes every repo — and any tool that runs
+# ruff over the tree — judge these scripts by the rules they are written to,
+# not by that repo's line length or rule set, which failed them on code the
+# repo does not own and cannot fix in place.
+#
+# py311: tomllib is stdlib from 3.11, and the runner's python3 is newer. Below
+# that, isort files tomllib as third-party and the import order drifts by repo.
+target-version = "py311"
+line-length = 120
+
+[lint]
+select = [
+  "E", "W", "F", "I", "N", "UP", "ANN", "S", "B", "C4", "DTZ",
+  "T20", "RET", "SIM", "PLR2004", "PLC0415", "RUF",
+]
+
+[lint.per-file-ignores]
+# The test is a plain script: assert is the point, and print("ok") its output.
+"test_*.py" = ["S101", "T20", "ANN", "PLR2004", "S108"]

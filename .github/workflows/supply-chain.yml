@@ -1,0 +1,44 @@
+# Managed centrally — edit the shared config, not this copy.
+#
+# Fails when something locked here looks wrong, whoever or whatever put it there:
+# a version that is known-malicious (OpenSSF MAL-*) or vulnerable, younger than
+# the 7-day cooldown Dependabot keeps, or yanked from its registry since. The
+# logic lives in the skeleton's supply-chain action; this file only says when.
+#
+# The step points at `./.github/actions/supply-chain` everywhere: in the skeleton
+# a pull request tests the action it changes, and in a fleet repo the action is a
+# vendored copy check-drift.sh keeps in step (repo-skeleton is private, and a
+# public repo cannot call an action that lives in a private one).
+#
+# Weekly as well as on pull requests: a pin that passed when it was merged fails
+# later if its release has since been yanked or found malicious. Mondays, with
+# the other scheduled scans.
+name: supply-chain
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lockfiles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # Template-only, like ci.yml's guard: check-drift.sh exists only in the
+      # skeleton, and the action's tests are not vendored with it.
+      - if: hashFiles('check-drift.sh') != ''
+        run: python3 .github/actions/supply-chain/test_lock_age.py
+
+      - uses: ./.github/actions/supply-chain

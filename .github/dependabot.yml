@@ -1,6 +1,4 @@
 # Dependabot dependency update configuration
-# Ref: NIS2 Article 21(2)(d) - supply chain security
-# Ref: Cyber Resilience Act Article 47 - SBOM and dependency tracking
 
 version: 2
 updates:

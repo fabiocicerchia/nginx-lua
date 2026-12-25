@@ -14,8 +14,6 @@
 # Usage:
 #   ./bin/sign-image.sh fabiocicerchia/nginx-lua:1.29.7-alpine3.23.3-amd64
 #
-# Ref: Cyber Resilience Act Article 47 - SBOM requirement
-# Ref: NIS2 Article 21(2)(d) - supply chain security
 # Ref: https://github.com/CircleCI-Public/sign-and-publish-examples
 set -euo pipefail
 
