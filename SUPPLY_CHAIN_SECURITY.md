@@ -1,8 +1,7 @@
 # Supply Chain Security Policy
 
 This document describes the supply chain security measures implemented in the
-nginx-lua project, in accordance with the **EU Cyber Resilience Act (CRA)**,
-**NIS2 Directive**, and supply chain security best practices.
+nginx-lua project.
 
 ## Image Signing (Sigstore/Cosign)
 
@@ -190,7 +189,7 @@ cosign verify-attestation \
     jq 'select(.predicate.metadata.component.name | contains("linux/amd64"))'
 ```
 
-### CRA Article 47 Compliance
+### What the SBOM contains
 
 The SBOM includes:
 - All OS-level packages installed in the image
@@ -234,16 +233,20 @@ Scanning covers:
 See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
 Machine-readable security contact: [.github/security.txt](.github/security.txt) (RFC 9116).
 
-## Regulatory Compliance
+## How this relates to EU rules
 
-| Requirement | Status | Implementation |
+This page describes what the project does. It is not a statement of compliance
+with any law, a conformity assessment, or legal advice.
+
+Some of these measures cover the same ground as EU cybersecurity rules, which
+may help if you are assessing your own use of the image:
+
+| Topic | Where the rules cover it | What this project does |
 |---|---|---|
-| CRA Art. 47 - SBOM | Implemented | Signed per-platform CycloneDX SBOM per index image |
-| CRA Art. 11 - Vulnerability handling | Implemented | Trivy scanning gate, SECURITY.md |
-| CRA Art. 13 - Security contact | Implemented | security.txt (RFC 9116) |
-| NIS2 Art. 21(2)(d) - Supply chain security | Implemented | Signed images, CODEOWNERS, verified downloads |
-| NIS2 Art. 21(2)(e) - Vulnerability handling | Implemented | Trivy scanning, disclosure policy |
-| GDPR Art. 25 - Data protection by design | Documented | See GDPR section below |
+| SBOM | Cyber Resilience Act, Annex I, Part II | Signed per-platform CycloneDX SBOM |
+| Vulnerability handling | Cyber Resilience Act, Annex I, Part II; NIS2, Art. 21(2)(e) | Trivy scans, [SECURITY.md](SECURITY.md) |
+| Security contact | Cyber Resilience Act, Annex I, Part II | [security.txt](.github/security.txt) (RFC 9116) |
+| Supply chain security | NIS2, Art. 21(2)(d) | Signed images, CODEOWNERS, pinned versions |
 
 ## GDPR Considerations
 

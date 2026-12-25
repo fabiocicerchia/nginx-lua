@@ -1,7 +1,6 @@
 #!/bin/bash
 # Secure dependency downloader with integrity verification
 # Ref: SLSA Level 2 - verified source integrity
-# Ref: Cyber Resilience Act Article 47 - supply chain integrity
 set -euo pipefail
 
 URL="$1"

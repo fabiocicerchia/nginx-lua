@@ -1,7 +1,6 @@
 #!/bin/bash
 # Verify Docker image signature and SBOM attestation before use
 # This script should be used by consumers to verify image integrity
-# Ref: Cyber Resilience Act - downstream verification requirement
 #
 # Both the multi-arch index (manifest list) AND individual per-arch
 # images are signed.  You can verify by tag or by sha256 digest.
