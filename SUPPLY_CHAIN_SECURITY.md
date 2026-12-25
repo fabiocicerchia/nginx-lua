@@ -241,12 +241,14 @@ with any law, a conformity assessment, or legal advice.
 Some of these measures cover the same ground as EU cybersecurity rules, which
 may help if you are assessing your own use of the image:
 
-| Topic | Where the rules cover it | What this project does |
-|---|---|---|
-| SBOM | Cyber Resilience Act, Annex I, Part II | Signed per-platform CycloneDX SBOM |
-| Vulnerability handling | Cyber Resilience Act, Annex I, Part II; NIS2, Art. 21(2)(e) | Trivy scans, [SECURITY.md](SECURITY.md) |
-| Security contact | Cyber Resilience Act, Annex I, Part II | [security.txt](.github/security.txt) (RFC 9116) |
-| Supply chain security | NIS2, Art. 21(2)(d) | Signed images, CODEOWNERS, pinned versions |
+- **SBOM** (Cyber Resilience Act, Annex I, Part II): a signed CycloneDX SBOM
+  per platform.
+- **Vulnerability handling** (Cyber Resilience Act, Annex I, Part II; NIS2,
+  Article 21(2)(e)): Trivy scans and [SECURITY.md](SECURITY.md).
+- **Security contact** (Cyber Resilience Act, Annex I, Part II):
+  [security.txt](.github/security.txt) (RFC 9116).
+- **Supply chain security** (NIS2, Article 21(2)(d)): signed images, CODEOWNERS
+  and pinned versions.
 
 ## GDPR Considerations
 
