@@ -9,8 +9,6 @@ versions for each supported OS distribution.
 
 import shutil
 import common
-import re
-from pathlib import Path
 
 
 def main():
@@ -26,13 +24,13 @@ def main():
             versions["nginx_stable"], os_distro, versions[os_distro]
         )
 
-    dockerfiles = [
-        str(path)
-        for path in Path("nginx").rglob("Dockerfile")
-        if re.search(r"nginx/.+/alpine/\d+\.\d+\.\d+/", str(path))
-    ]
-    dockerfiles.sort(reverse=True)
-    shutil.copyfile(dockerfiles[0], "./Dockerfile")
+    # The root Dockerfile is mainline on the default distro. It builds against
+    # src/, which has a checksum for the supported nginx versions only.
+    default = common.DEFAULT_DISTRO
+    shutil.copyfile(
+        common.get_dockerfile_path(versions["nginx_mainline"], default, versions[default]),
+        "./Dockerfile",
+    )
 
 
 if __name__ == "__main__":
