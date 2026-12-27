@@ -150,12 +150,15 @@ def push_images(nginx_version, os_distro, os_version, arch=None):
 
 def run_with_retry(command):
     """Run a registry command, waiting out Docker Hub's rate limit between tries."""
-    for delay in (*RETRY_DELAYS, None):
-        exit_code = run_command(command, True)[0]
-        if exit_code == 0 or delay is None:
-            return exit_code
+    exit_code = run_command(command, True)[0]
+    for delay in RETRY_DELAYS:
+        if exit_code == 0:
+            break
         print(f"Failed with status {exit_code}, retrying in {delay}s")
         time.sleep(delay)
+        exit_code = run_command(command, True)[0]
+
+    return exit_code
 
 
 def bundle_images(nginx_version, os_distro, os_version):
