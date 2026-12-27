@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 import requests
 
+import common
 from deps_manifest import DEPENDENCIES
 
 
@@ -40,6 +41,16 @@ def compute_sha256(url):
             file=sys.stderr,
         )
         return "RECOMPUTE_REQUIRED"
+
+
+def nginx_checksums():
+    """One SHA256_NGINX_<version> line per supported nginx version (dots as underscores)."""
+    versions = common.load_supported_versions()
+    lines = []
+    for ver in dict.fromkeys((versions["nginx_mainline"], versions["nginx_stable"])):
+        sha256 = compute_sha256(f"https://nginx.org/download/nginx-{ver}.tar.gz")
+        lines.append(f"SHA256_NGINX_{ver.replace('.', '_')}={sha256}")
+    return "\n".join(lines)
 
 
 def github_owner_repo(repo_url):
@@ -223,7 +234,7 @@ def main():
         for dep in DEPENDENCIES
     ]
 
-    template_vars = {}
+    template_vars = {"sha256_nginx": nginx_checksums()}
 
     # lua-resty-core pins lua-nginx-module to an exact version (see
     # get_resty_core_required_lua_module), so resolve resty-core first and

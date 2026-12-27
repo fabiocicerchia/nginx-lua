@@ -9,6 +9,7 @@ supported-version knowledge it works from live in common.py.
 import os
 import shlex
 import subprocess
+import time
 from datetime import datetime, timezone
 
 import common
@@ -18,10 +19,12 @@ DOCKER_BUILD_COMMAND = "docker build"
 DOCKER_PUSH_COMMAND = "docker push"
 DOCKER_PULL_COMMAND = "docker pull"
 DOCKER_INSPECT_COMMAND = "docker image inspect"
-DOCKER_MANIFEST_CREATE = "docker manifest create"
-DOCKER_MANIFEST_PUSH = "docker manifest push"
+DOCKER_IMAGETOOLS_CREATE = "docker buildx imagetools create"
 DOCKER_TAG_COMMAND = "docker tag"
 DOCKER_IMAGES_COMMAND = "docker images"
+
+# Seconds to wait before each new try of a registry command
+RETRY_DELAYS = (30, 60, 120, 240)
 
 # Git constants
 GIT_REV_PARSE_COMMAND = "git rev-parse --short HEAD"
@@ -145,37 +148,29 @@ def push_images(nginx_version, os_distro, os_version, arch=None):
     return 0
 
 
-def create_manifest(tag):
-    """Create and push multi-arch manifest."""
-    tag_amd64 = f"{tag}-{AMD64_ARCH}"
-    tag_arm64 = f"{tag}-{ARM64V8_ARCH}"
-
-    # Create manifest
-    create_cmd = f"""
-        {DOCKER_MANIFEST_CREATE}
-        {tag}
-        --amend {tag_amd64}
-        --amend {tag_arm64}
-    """
-    exit_code = run_command(create_cmd, True)[0]
-    if exit_code != 0:
-        return 1
-
-    # Push manifest
-    push_cmd = f"{DOCKER_MANIFEST_PUSH} {tag}"
-    return run_command(push_cmd, True)[0]
+def run_with_retry(command):
+    """Run a registry command, waiting out Docker Hub's rate limit between tries."""
+    for delay in (*RETRY_DELAYS, None):
+        exit_code = run_command(command, True)[0]
+        if exit_code == 0 or delay is None:
+            return exit_code
+        print(f"Failed with status {exit_code}, retrying in {delay}s")
+        time.sleep(delay)
 
 
 def bundle_images(nginx_version, os_distro, os_version):
-    """Create multi-arch manifests for all tags."""
+    """Publish every tag of one image as a multi-arch manifest.
+
+    All the tags name the same pair of images, so one call publishes them all.
+    A `docker manifest create` per tag fetched both images again each time, and
+    ran into Docker Hub's pull limit halfway through a release.
+    """
     tags = common.generate_tags(nginx_version, os_distro, os_version, "")
+    source = f"{common.IMAGE_REPO}:{nginx_version}-{os_distro}{os_version}"
+    targets = " ".join(f"-t {tag}" for tag in tags)
+    sources = " ".join(f"{source}-{arch}" for arch in ARCHITECTURES)
 
-    for tag in tags:
-        exit_code = create_manifest(tag)
-        if exit_code != 0:
-            return 1
-
-    return 0
+    return run_with_retry(f"{DOCKER_IMAGETOOLS_CREATE} {targets} {sources}")
 
 
 def generate_metadata(tag):

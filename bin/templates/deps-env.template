@@ -1,3 +1,11 @@
+# NGINX
+################################################################################
+
+# nginx
+# https://nginx.org/en/download.html
+# One per supported version: mainline and stable share this file.
+{sha256_nginx}
+
 # NGINX MODULES
 ################################################################################
 

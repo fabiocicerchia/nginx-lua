@@ -9,7 +9,7 @@
 # the image before invoking this script.
 #
 # The multi-arch index (manifest list) is signed separately by
-# bin/sign-manifest.sh after `docker manifest push`.
+# bin/sign-manifest.sh after bin/docker-bundle.py.
 #
 # Usage:
 #   ./bin/sign-image.sh fabiocicerchia/nginx-lua:1.29.7-alpine3.23.3-amd64

@@ -16,15 +16,18 @@ NPROC := $(shell nproc)
 
 # Build-time guard: fail early if any SHA256 checksums are missing.
 # All checksums must be computed before building production images.
-CHECK_UNPINNED := $(shell grep -c 'RECOMPUTE_REQUIRED' .env.dist 2>/dev/null || echo 0)
+CHECK_UNPINNED := $(shell grep -c 'RECOMPUTE_REQUIRED' .env.dist 2>/dev/null || true)
 ifneq ($(CHECK_UNPINNED), 0)
 $(warning WARNING: $(CHECK_UNPINNED) SHA256 checksum(s) marked RECOMPUTE_REQUIRED in .env.dist)
 $(warning Run bin/generate-deps-env.py to compute missing hashes before production builds.)
 endif
 
+# .env.dist is shared by mainline and stable, so nginx has one checksum per version.
+SHA256_NGINX := $(SHA256_NGINX_$(subst .,_,$(VER_NGINX)))
+
 # Secure download function: downloads a file and verifies its SHA256 checksum.
 # Usage: $(call secure_download,<url>,<output_file>,<expected_sha256>)
-# If the expected SHA256 is empty, the download proceeds with a warning.
+# If the expected SHA256 is empty or RECOMPUTE_REQUIRED, the build FAILS too.
 # If the SHA256 does not match, the build FAILS immediately.
 # Ref: SLSA Level 2 - verified source integrity
 # Ref: Cyber Resilience Act Article 47 - supply chain integrity
@@ -44,8 +47,10 @@ define secure_download
 			echo "  SHA256 verified OK: $$ACTUAL_SHA256"; \
 		fi; \
 	else \
-		echo "  WARNING: No checksum pinned - SHA256: $$ACTUAL_SHA256"; \
-		echo "  Pin this hash in src/.env.dist to prevent supply chain attacks."; \
+		echo "FATAL: no SHA256 checksum pinned for $(1)"; \
+		echo "  Actual: $$ACTUAL_SHA256"; \
+		echo "  Pin it in src/.env.dist (bin/generate-deps-env.py computes it)."; \
+		rm -f $(2); exit 1; \
 	fi
 endef
 
