@@ -414,6 +414,10 @@ COPY tpl/.env.dist .env.dist
 COPY tpl/patches patches
 COPY tpl/start-test-daemons.sh start-test-daemons.sh
 
+# Only for a VER_NGINX that src/.env.dist has no checksum for:
+# --build-arg VER_NGINX=1.2.3 --build-arg SHA256_NGINX=<sha256 of its tar.gz>
+ARG SHA256_NGINX=
+
 RUN make deps \
     && make core \
     && make luarocks

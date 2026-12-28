@@ -256,7 +256,7 @@ auto-update: generate-supported-versions pull-nginx-entrypoints generate-deps-en
 	git remote set-url --push origin "https://x-access-token:${GITHUB_TOKEN}@github.com/$(GH_USERNAME)/nginx-lua.git"
 
 auto-update-and-commit: .setup_gitrepo auto-update
-	git add supported_versions nginx/ src/ docs/TAGS.md README.md fossa-deps.yml || true; \
+	git add Dockerfile supported_versions nginx/ src/ docs/TAGS.md README.md fossa-deps.yml || true; \
 	CHANGES=$$(git status --porcelain | wc -l | tr -d ' '); \
 	if [ "$$CHANGES" = "0" ]; then \
 		exit 1; \

@@ -312,7 +312,7 @@ commands:
             # a signed CycloneDX SBOM attestation immediately after the push.
             # This matches the standard Sigstore workflow: push → sign-by-digest.
             # The multi-arch index itself is signed later, in the Docker Bundle
-            # job, once `docker manifest push` has published the manifest list.
+            # job, once it has published the manifest list.
             - install_cosign
             - install_syft
             - run:
@@ -513,6 +513,9 @@ jobs:
               IMAGE="fabiocicerchia/nginx-lua:${NGINX_VER}-<< parameters.distro >>${OS_VER}"
               make sign-manifest IMAGE="${IMAGE}"
             done
+          environment:
+            # Docker Hub's pull limit clears in minutes, not seconds.
+            SIGN_MAX_RETRIES: "7"
 
       # GHCR is a secondary channel carrying only the default distro (alpine).
       # The manifest lists are copied from Docker Hub rather than re-pushed, so

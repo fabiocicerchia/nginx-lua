@@ -30,7 +30,7 @@ exist in the registry before it can be signed.
    which an unsigned per-arch image is available on Docker Hub before its
    signature is recorded.
 2. **The multi-arch index** (manifest list) is signed *immediately after*
-   `docker manifest push` in the `Docker Bundle` job.  Per-platform SBOMs
+   `bin/docker-bundle.py` in the `Docker Bundle` job.  Per-platform SBOMs
    are attached to the index digest so tag-based consumers can retrieve
    an SBOM through the index tag.
 

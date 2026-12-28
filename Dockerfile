@@ -9,7 +9,7 @@
 
 ARG ARCH=
 ARG DISTRO=alpine
-ARG DISTRO_VER=3.24.3
+ARG DISTRO_VER=3.25.1
 
 #############################
 # Settings Common Variables #
@@ -33,7 +33,7 @@ ENV VCS_REF=$VCS_REF
 
 # nginx
 # https://github.com/nginx/nginx/releases
-ARG VER_NGINX=1.31.8
+ARG VER_NGINX=1.31.11
 ENV VER_NGINX=$VER_NGINX
 
 # NGINX MODULES
@@ -47,7 +47,7 @@ ENV VER_NGX_DEVEL_KIT=$VER_NGX_DEVEL_KIT
 
 # njs
 # https://github.com/nginx/njs
-ARG VER_NJS=1.0.2
+ARG VER_NJS=1.0.3
 ENV VER_NJS=$VER_NJS
 
 # geoip2
@@ -66,7 +66,7 @@ ENV VER_GEOIP=$VER_GEOIP
 # consistently in the system. If needed to use the latest Lua version (ie >=5.4)
 # the os system package would be required, resulting in a system with multiple
 # versions available.
-ARG VER_LUAJIT=2.1-20261023
+ARG VER_LUAJIT=2.1-20261117
 ENV VER_LUAJIT=$VER_LUAJIT
 ARG LUAJIT_LIB=/usr/local/lib
 ENV LUAJIT_LIB=$LUAJIT_LIB
@@ -78,13 +78,13 @@ ENV LD_LIBRARY_PATH=$LD_LIBRARY_PATH
 # lua-nginx-module
 # https://github.com/openresty/lua-nginx-module
 # Production ready.
-ARG VER_LUA_NGINX_MODULE=0.10.31
+ARG VER_LUA_NGINX_MODULE=0.10.32rc8
 ENV VER_LUA_NGINX_MODULE=$VER_LUA_NGINX_MODULE
 
 # lua-resty-core
 # https://github.com/openresty/lua-resty-core
 # This library is production ready.
-ARG VER_LUA_RESTY_CORE=0.1.34rc2
+ARG VER_LUA_RESTY_CORE=0.1.35rc3
 ENV VER_LUA_RESTY_CORE=$VER_LUA_RESTY_CORE
 ARG LUA_LIB_DIR=/usr/local/share/lua/5.1
 ENV LUA_LIB_DIR=$LUA_LIB_DIR
@@ -102,7 +102,7 @@ ENV VER_LUAROCKS=$VER_LUAROCKS
 
 # headers-more-nginx-module
 # https://github.com/openresty/headers-more-nginx-module
-ARG VER_OPENRESTY_HEADERS=0.40
+ARG VER_OPENRESTY_HEADERS=0.42
 ENV VER_OPENRESTY_HEADERS=$VER_OPENRESTY_HEADERS
 
 # lua-resty-cookie
@@ -112,7 +112,7 @@ ENV VER_CLOUDFLARE_COOKIE=$VER_CLOUDFLARE_COOKIE
 
 # lua-resty-dns
 # https://github.com/openresty/lua-resty-dns
-ARG VER_OPENRESTY_DNS=0.23
+ARG VER_OPENRESTY_DNS=0.24
 ENV VER_OPENRESTY_DNS=$VER_OPENRESTY_DNS
 
 # lua-resty-lrucache
@@ -153,7 +153,7 @@ ENV VER_OPENRESTY_HEALTHCHECK=$VER_OPENRESTY_HEALTHCHECK
 
 # lua-resty-websocket
 # https://github.com/openresty/lua-resty-websocket
-ARG VER_OPENRESTY_WEBSOCKET=0.15
+ARG VER_OPENRESTY_WEBSOCKET=0.16
 ENV VER_OPENRESTY_WEBSOCKET=$VER_OPENRESTY_WEBSOCKET
 
 # lua-tablepool
@@ -181,12 +181,12 @@ ENV VER_MISC_NGINX=$VER_MISC_NGINX
 # Provides the echo/echo_sleep directives this project's own test: target
 # depends on: lua-resty-core, lua-resty-upstream-healthcheck, lua-resty-redis,
 # and lua-resty-memcached's own vendored test suites all use them.
-ARG VER_ECHO_NGINX=0.65
+ARG VER_ECHO_NGINX=0.66
 ENV VER_ECHO_NGINX=$VER_ECHO_NGINX
 
 # stream-lua-nginx-module
 # https://github.com/openresty/stream-lua-nginx-module
-ARG VER_OPENRESTY_STREAMLUA=889cb589150a261811dc1b6d0d19e8a252ff3081
+ARG VER_OPENRESTY_STREAMLUA=4012e81252a1770934add3483967d4936e9ea30a
 ENV VER_OPENRESTY_STREAMLUA=$VER_OPENRESTY_STREAMLUA
 
 # lua-resty-limit-traffic
@@ -201,7 +201,7 @@ ENV VER_OPENRESTY_UPLOAD=$VER_OPENRESTY_UPLOAD
 
 # lua-resty-lock
 # https://github.com/openresty/lua-resty-lock/tags
-ARG VER_OPENRESTY_LOCK=0.09
+ARG VER_OPENRESTY_LOCK=0.10
 ENV VER_OPENRESTY_LOCK=$VER_OPENRESTY_LOCK
 
 # lua-resty-balancer
@@ -399,6 +399,10 @@ COPY tpl/.env.dist .env.dist
 COPY tpl/patches patches
 COPY tpl/start-test-daemons.sh start-test-daemons.sh
 
+# Only for a VER_NGINX that src/.env.dist has no checksum for:
+# --build-arg VER_NGINX=1.2.3 --build-arg SHA256_NGINX=<sha256 of its tar.gz>
+ARG SHA256_NGINX=
+
 RUN make deps \
     && make core \
     && make luarocks
@@ -433,18 +437,18 @@ FROM base
 # http://label-schema.org/rc1/
 LABEL maintainer="Fabio Cicerchia <info@fabiocicerchia.it>" \
     org.label-schema.build-date="${BUILD_DATE}" \
-    org.label-schema.description="Nginx ${VER_NGINX} with Lua support based on alpine (${ARCH}) 3.24.3." \
-    org.label-schema.docker.cmd="docker run -p 80:80 -d ${DOCKER_IMAGE}:${VER_NGINX}-alpine3.24.3" \
+    org.label-schema.description="Nginx ${VER_NGINX} with Lua support based on alpine (${ARCH}) 3.25.1." \
+    org.label-schema.docker.cmd="docker run -p 80:80 -d ${DOCKER_IMAGE}:${VER_NGINX}-alpine3.25.1" \
     org.label-schema.name="${DOCKER_IMAGE}" \
     org.label-schema.schema-version="1.0" \
     org.label-schema.url="https://github.com/${DOCKER_IMAGE}" \
     org.label-schema.vcs-ref=$VCS_REF \
     org.label-schema.vcs-url="https://github.com/${DOCKER_IMAGE}" \
-    org.label-schema.version="${VER_NGINX}-alpine3.24.3" \
+    org.label-schema.version="${VER_NGINX}-alpine3.25.1" \
     image.target.platform="${TARGETPLATFORM}" \
     image.target.os="${TARGETOS}" \
     image.target.arch="${ARCH}" \
-    versions.os="3.24.3" \
+    versions.os="3.25.1" \
     versions.luajit2="${VER_LUAJIT}" \
     versions.luarocks="${VER_LUAROCKS}" \
     versions.nginx="${VER_NGINX}" \

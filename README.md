@@ -423,7 +423,8 @@ The following are the available build-time options. They can be set using the `-
 | `VER_OPENRESTY_BALANCER`     | `0.05`                                     | The version of [lua-resty-balancer](https://github.com/openresty/lua-resty-balancer) to use. |
 | `VER_OPENRESTY_LIMITTRAFFIC` | `0.09`                                     | The version of [lua-resty-limit-traffic](https://github.com/openresty/lua-resty-limit-traffic) to use. |
 | `VER_PROMETHEUS`             | `0.20240525`                               | The version of [nginx-lua-prometheus](https://github.com/knyar/nginx-lua-prometheus) to use. |
-| `VER_NGINX`                  | `1.29.7`                                   | The version of nginx to use. |
+| `VER_NGINX`                  | `1.29.7`                                   | The version of nginx to use. A version other than the supported ones also needs `SHA256_NGINX`. |
+| `SHA256_NGINX`               | Empty                                      | The SHA256 of nginx's source archive, for a `VER_NGINX` that `src/.env.dist` has no checksum for. |
 | `NGX_CFLAGS`                 | `-g -O2 -fstack-protector-strong -Wformat -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -fPIC`                                   | Sets additional parameters that will be added to the CFLAGS variable. |
 | `NGX_LDOPT`                  | `-Wl,-rpath,/usr/local/lib -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -pie`                                   | Sets additional parameters that will be used during linking. |
 | `NGINX_BUILD_CONFIG`         | See `src/Makefile` for the full default    | Options to pass to nginx's `./configure` script. Module versions are auto-populated from `src/.env.dist`. Run `docker run --rm fabiocicerchia/nginx-lua nginx -V` to see the exact build configuration. |
