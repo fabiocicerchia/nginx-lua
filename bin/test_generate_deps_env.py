@@ -3,7 +3,7 @@
 
 import hashlib
 import importlib.util
-import subprocess
+import subprocess  # nosec B404
 import tempfile
 import unittest
 from pathlib import Path
@@ -39,7 +39,9 @@ class SignedSha256Test(unittest.TestCase):
     def gpg(self, *args, data=b""):
         """Run gpg in the test's own home and return what it wrote."""
         command = ["gpg", "--homedir", str(self.home), "--batch", "--quiet", *args]
-        return subprocess.run(command, input=data, capture_output=True, check=True).stdout
+        return subprocess.run(  # nosec B603 - fixed command, no shell
+            command, input=data, capture_output=True, check=True
+        ).stdout
 
     def sha256_of(self, archive, keyring):
         """signed_sha256() of a server that sends this archive and the real signature."""

@@ -4,7 +4,7 @@
 import hashlib
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,7 +31,7 @@ class NginxChecksumTest(unittest.TestCase):
 
     def fetch(self, *variables):
         """Run the download with these variables in the environment, as Docker does."""
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 B607 - fixed command, no shell
             ["env", *variables, "make", "-s", "-f", "test.mk", "fetch"],
             cwd=self.dir,
             capture_output=True,

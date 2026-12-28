@@ -10,7 +10,7 @@ the GitHub API to get the latest tags and commits.
 import hashlib
 import os
 import re
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
 from pathlib import Path
