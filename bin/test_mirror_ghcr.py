@@ -31,6 +31,7 @@ class MirrorImagesTest(unittest.TestCase):
             f"docker buildx imagetools create -t {GHCR}:1.2 -t {GHCR}:1.2.3-alpine3"
             " fabiocicerchia/nginx-lua:1.2.3-alpine3",
             True,
+            mirror_ghcr.docker_ops.subprocess.STDOUT,
         )
 
     @mock.patch.object(mirror_ghcr.docker_ops.time, "sleep")

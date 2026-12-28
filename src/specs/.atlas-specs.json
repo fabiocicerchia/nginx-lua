@@ -419,7 +419,7 @@
    "file": "src/specs/developer-tooling/build-targets/build-integrity.feature",
    "fingerprint": "84d3d25126f4",
    "human": false,
-   "rule": "build.supply-chain.unpinned-checksum-warned",
+   "rule": "build.supply-chain.unpinned-checksum-stops-build",
    "source": "src/Makefile#secure_download",
    "status": "inferred",
    "test": "",

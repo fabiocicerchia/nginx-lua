@@ -26,7 +26,8 @@ class NginxChecksumTest(unittest.TestCase):
         (self.dir / "archive").write_bytes(ARCHIVE)
         (self.dir / "test.mk").write_text(
             "include Makefile\nfetch:\n"
-            f"\t$(call secure_download,file://{self.dir}/archive,{self.dir}/out,${{SHA256_NGINX}})\n"
+            f"\t$(call secure_download,file://{self.dir}/archive,"
+            f"{self.dir}/out,${{SHA256_NGINX}})\n"
         )
 
     def fetch(self, *variables):
@@ -63,6 +64,51 @@ class NginxChecksumTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no SHA256 checksum pinned", result.stdout)
         self.assertFalse((self.dir / "out").exists())
+
+
+class VersionArgumentTest(unittest.TestCase):
+    """A VER_* build argument is what gets built, with its own checksum."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        shutil.copy(ROOT / "src" / "Makefile", self.dir)
+        (self.dir / ".env.dist").write_text("VER_NJS=1.0\nSHA256_NJS=pinned\n")
+        (self.dir / "test.mk").write_text(
+            "include Makefile\nshow:\n\t@echo '$(VER_NJS) $(SHA256_NJS)'\n"
+        )
+
+    def used(self, *variables):
+        """The version and checksum used with these variables in the environment."""
+        return subprocess.run(  # nosec B603 B607 - fixed command, no shell
+            ["env", *variables, "make", "-s", "-f", "test.mk", "show"],
+            cwd=self.dir,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+
+    def test_default(self):
+        """The Dockerfile's own values, the same as the pins, change nothing."""
+        self.assertEqual(self.used(), ["1.0", "pinned"])
+        self.assertEqual(self.used("VER_NJS=1.0", "SHA256_NJS="), ["1.0", "pinned"])
+
+    def test_pin_wins_over_the_checksum_argument(self):
+        """A checksum alone cannot replace the pinned one."""
+        self.assertEqual(self.used("VER_NJS=1.0", "SHA256_NJS=other"), ["1.0", "pinned"])
+
+    def test_other_version(self):
+        """Another version comes with its own checksum, never with the pinned one."""
+        self.assertEqual(self.used("VER_NJS=2.0", "SHA256_NJS=other"), ["2.0", "other"])
+        self.assertEqual(self.used("VER_NJS=2.0", "SHA256_NJS="), ["2.0"])
+
+    def test_every_version_argument_has_a_checksum_argument(self):
+        """Docker drops an argument the Dockerfile does not name."""
+        for dockerfile in (ROOT / "src").glob("Dockerfile.*"):
+            args = re.findall(r"^ARG (VER|SHA256)_(\w+)=", dockerfile.read_text(), re.M)
+            names = {kind: {n for k, n in args if k == kind} for kind in ("VER", "SHA256")}
+            self.assertEqual(names["VER"], names["SHA256"], dockerfile.name)
 
 
 class RootDockerfileTest(unittest.TestCase):

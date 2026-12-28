@@ -3,7 +3,9 @@
 
 import hashlib
 import importlib.util
+import io
 import subprocess  # nosec B404
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,7 +19,17 @@ if _spec is None or _spec.loader is None:
 generate_deps_env = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(generate_deps_env)
 
-ARCHIVE = b"nginx source"
+
+
+def release(folder):
+    """A .tar.gz with one file in this folder."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        archive.addfile(tarfile.TarInfo(f"{folder}/configure"))
+    return buffer.getvalue()
+
+
+ARCHIVE = release("nginx-1.2.3")
 URL = "https://nginx.example/nginx-1.2.3.tar.gz"
 
 
@@ -63,6 +75,13 @@ class SignedSha256Test(unittest.TestCase):
         """An archive changed after signing is refused."""
         with self.assertRaisesRegex(RuntimeError, "Signature check failed"):
             self.sha256_of(ARCHIVE + b"!", self.keyring)
+
+    def test_another_release(self):
+        """An older release is refused under a new name, though its signature is good."""
+        older = release("nginx-1.0.0")
+        self.signature = self.gpg("--armor", "--detach-sign", data=older)
+        with self.assertRaisesRegex(RuntimeError, "not nginx-1.2.3"):
+            self.sha256_of(older, self.keyring)
 
     def test_unknown_signer(self):
         """A valid signature by a key that is not nginx's is refused."""
