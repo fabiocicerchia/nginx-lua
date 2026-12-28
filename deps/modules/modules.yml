@@ -24,7 +24,7 @@ runs:
     # from what lua-resty-core requires; the stream module line only triggers updates.
     - uses: openresty/lua-resty-core@v0.1.32
     - uses: openresty/lua-nginx-module@v0.10.31
-    - uses: openresty/stream-lua-nginx-module@93ba25b6bd62e0154312b55d39474accd617f94f
+    - uses: openresty/stream-lua-nginx-module@4012e81252a1770934add3483967d4936e9ea30a
 
     # Lua libraries
     - uses: openresty/lua-resty-lrucache@v0.15
