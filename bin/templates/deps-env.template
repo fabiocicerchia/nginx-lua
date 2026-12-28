@@ -6,6 +6,10 @@
 # One per supported version: mainline and stable share this file.
 {sha256_nginx}
 
+# openresty's patches for nginx
+# https://github.com/openresty/openresty/tree/master/patches/nginx
+VER_OPENRESTY_PATCHES={ver_openresty_patches}
+
 # NGINX MODULES
 ################################################################################
 

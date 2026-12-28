@@ -1,0 +1,27 @@
+# The checks for the build and release scripts in bin/.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: python3 -m pip install --quiet --break-system-packages -r bin/requirements.txt
+
+      - run: python3 -m unittest discover --start-directory bin

@@ -23,7 +23,11 @@ $(warning Run bin/generate-deps-env.py to compute missing hashes before producti
 endif
 
 # .env.dist is shared by mainline and stable, so nginx has one checksum per version.
-SHA256_NGINX := $(SHA256_NGINX_$(subst .,_,$(VER_NGINX)))
+# The SHA256_NGINX build argument is for any other version, and never replaces these.
+SHA256_NGINX_PINNED := $(SHA256_NGINX_$(subst .,_,$(VER_NGINX)))
+ifneq ($(SHA256_NGINX_PINNED),)
+SHA256_NGINX := $(SHA256_NGINX_PINNED)
+endif
 
 # Secure download function: downloads a file and verifies its SHA256 checksum.
 # Usage: $(call secure_download,<url>,<output_file>,<expected_sha256>)
@@ -69,14 +73,12 @@ endef
 # broke on every nginx version other than the 1.31.2 it was cut against, and
 # broke again whenever openresty's own patch was itself skipped as drifted.
 SKIPPED_PATCHES=server_header
-# ponytail: openresty patch source. Empty (default) tracks master, because
+# openresty patch source: the commit VER_OPENRESTY_PATCHES names in .env.dist.
 # openresty only adds a patches/nginx/<ver>/ directory for a new nginx release
-# on master - a hard pin would break `make auto-update` the moment nginx bumps.
-# Set VER_OPENRESTY_PATCHES=<tag|sha> to pin a specific build. Either way the
-# resolved commit is written to patches/.openresty-ref so any image can be
-# traced back to the exact patch set it was built from (see
-# licenses/openresty-patches.LICENSE).
-VER_OPENRESTY_PATCHES?=
+# on master, so `make auto-update` moves the pin to master's latest commit and
+# the change is reviewed like any other version bump. The commit is written to
+# patches/.openresty-ref so any image can be traced back to the exact patch set
+# it was built from (see licenses/openresty-patches.LICENSE).
 # All-or-nothing per patch FILE, not across the set. The dry-run gate below
 # exits non-zero if any hunk would fail and writes nothing, so a drifted patch
 # is skipped whole rather than landing a subset and corrupting the source.
@@ -91,10 +93,14 @@ VER_OPENRESTY_PATCHES?=
 # skips more official patches outright - i.e. changes what ships.
 openresty-patches:
 	mkdir -p /nginx-${VER_NGINX}/patches
-	git clone --depth 1 https://github.com/openresty/openresty.git; \
-	if [ -n "$(VER_OPENRESTY_PATCHES)" ]; then \
-		( cd openresty && git fetch --depth 1 origin "$(VER_OPENRESTY_PATCHES)" && git checkout -q FETCH_HEAD ); \
+	if ! printf '%s' "$(VER_OPENRESTY_PATCHES)" | grep -qE '^[0-9a-f]{40}$$'; then \
+		echo "FATAL: VER_OPENRESTY_PATCHES must be a full commit SHA (src/.env.dist)" >&2; \
+		exit 1; \
 	fi; \
+	git init -q openresty \
+		&& git -C openresty fetch -q --depth 1 https://github.com/openresty/openresty.git "$(VER_OPENRESTY_PATCHES)" \
+		&& git -C openresty checkout -q FETCH_HEAD \
+		|| { echo "FATAL: cannot fetch openresty commit $(VER_OPENRESTY_PATCHES)" >&2; exit 1; }; \
 	( cd openresty && git rev-parse HEAD ) > /nginx-${VER_NGINX}/patches/.openresty-ref; \
 	echo "openresty patch source: $$(cat /nginx-${VER_NGINX}/patches/.openresty-ref)"; \
 	# ponytail: openresty only publishes patches for mainline (odd) nginx
