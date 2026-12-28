@@ -8,3 +8,4 @@ SECURITY.md                         # the repo's supply-chain security policy
 .github/dependabot.yml  # tracks the nginx versions the images are built from (deps/), daily and without a cooldown
 .pre-commit-config.yaml  # leaves out nginx/ and docs/metadata/, the generated archive of every release
 .hadolint.yaml  # also accepts what these images already do, listed in the file
+.github/workflows/docs.yml  # the site is published another way; the skeleton layout moves every page
