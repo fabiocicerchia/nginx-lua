@@ -7,6 +7,7 @@ supported-version knowledge it works from live in common.py.
 """
 
 import os
+import re
 import shlex
 import subprocess
 import time
@@ -25,6 +26,8 @@ DOCKER_IMAGES_COMMAND = "docker images"
 
 # Seconds to wait before each new try of a registry command
 RETRY_DELAYS = (30, 60, 120, 240)
+# Refusals that waiting does not change
+PERMANENT_ERRORS = re.compile(r"unauthorized|denied|not found", re.IGNORECASE)
 
 # Git constants
 GIT_REV_PARSE_COMMAND = "git rev-parse --short HEAD"
@@ -47,12 +50,15 @@ BUILD_DATE_FORMAT = "%Y-%m-%dT00:00:00Z"
 DOCS_METADATA_DIR = "docs/metadata"
 
 
-def run_command(command, print_stdout=True):
-    """Run a shell command and return exit code and output."""
+def run_command(command, print_stdout=True, stderr=None):
+    """Run a shell command and return exit code and output.
+
+    stderr=subprocess.STDOUT makes the error messages part of the output.
+    """
     print(f"Running: {command}")
 
     process = subprocess.Popen(  # nosec B603 - argv via shlex, no shell
-        shlex.split(command), shell=False, stdout=subprocess.PIPE
+        shlex.split(command), shell=False, stdout=subprocess.PIPE, stderr=stderr
     )
 
     streamdata = process.communicate()[0]
@@ -150,13 +156,13 @@ def push_images(nginx_version, os_distro, os_version, arch=None):
 
 def run_with_retry(command):
     """Run a registry command, waiting out Docker Hub's rate limit between tries."""
-    exit_code = run_command(command, True)[0]
+    exit_code, output = run_command(command, True, subprocess.STDOUT)
     for delay in RETRY_DELAYS:
-        if exit_code == 0:
+        if exit_code == 0 or PERMANENT_ERRORS.search(output):
             break
         print(f"Failed with status {exit_code}, retrying in {delay}s")
         time.sleep(delay)
-        exit_code = run_command(command, True)[0]
+        exit_code, output = run_command(command, True, subprocess.STDOUT)
 
     return exit_code
 

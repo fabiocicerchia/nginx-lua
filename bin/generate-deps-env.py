@@ -12,6 +12,7 @@ import os
 import re
 import subprocess  # nosec B404
 import sys
+import tarfile
 import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
@@ -46,9 +47,12 @@ def compute_sha256(url):
 
 
 # The developers who sign nginx's source releases, from
-# https://nginx.org/en/pgp_keys.html: arut, pluknet and thresh. A release signed
-# by anyone else (sai's key, new in November 2026, included) stops the update until their key is reviewed and added:
+# https://nginx.org/en/pgp_keys.html: arut, pluknet and thresh. A release signed by
+# anyone else (sai's key, new in November 2026, included) stops the update until
+# their key is reviewed and added:
 #   gpg --export-options export-minimal --export <fingerprints> > this file
+# The file does not follow nginx.org: thresh's key expires on 2027-05-17 unless it is
+# exported again, and a key nginx withdraws has to be removed by hand.
 NGINX_KEYRING = Path(__file__).resolve().parent / "nginx-release-keys.gpg"
 
 
@@ -56,7 +60,9 @@ def signed_sha256(url, keyring=NGINX_KEYRING):
     """SHA256 of a file whose detached signature (<url>.asc) a key in keyring made.
 
     Raises on a missing or bad signature: a checksum recorded from an unverified
-    file would only prove that later downloads match the first one.
+    file would only prove that later downloads match the first one. Raises too when
+    the archive holds another release than its name says: a signature covers the
+    content, not the name, so an older signed release would pass.
     """
     with tempfile.TemporaryDirectory() as tmp:
         paths = []
@@ -73,6 +79,11 @@ def signed_sha256(url, keyring=NGINX_KEYRING):
         )
         if check.returncode != 0:
             raise RuntimeError(f"Signature check failed for {url}:\n{check.stderr}")
+        release = url.rsplit("/", 1)[-1].removesuffix(".tar.gz")
+        with tarfile.open(paths[-1]) as archive:
+            folders = {name.split("/")[0] for name in archive.getnames()}
+        if folders != {release}:
+            raise RuntimeError(f"{url} holds {sorted(folders)}, not {release}")
         return hashlib.sha256(paths[-1].read_bytes()).hexdigest()
 
 
@@ -232,7 +243,8 @@ def get_latest_commit(repo_url, path=""):
     """Latest commit on a GitHub repository's default branch, or the latest to touch path."""
     owner_repo = github_owner_repo(repo_url)
     url = f"https://api.github.com/repos/{owner_repo}/commits"
-    resp = requests.get(url, params={"per_page": 1, "path": path}, headers=github_api_headers(), timeout=30)
+    params = {"per_page": 1, "path": path}
+    resp = requests.get(url, params=params, headers=github_api_headers(), timeout=30)
     resp.raise_for_status()
 
     commits = resp.json()

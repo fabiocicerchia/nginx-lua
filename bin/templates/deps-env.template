@@ -7,7 +7,8 @@
 {sha256_nginx}
 
 # openresty's patches for nginx
-# https://github.com/openresty/openresty/tree/master/patches/nginx
+# https://github.com/openresty/openresty/commits/{ver_openresty_patches}/patches/nginx
+# They change nginx's own code: read what is new there before merging an update.
 VER_OPENRESTY_PATCHES={ver_openresty_patches}
 
 # NGINX MODULES

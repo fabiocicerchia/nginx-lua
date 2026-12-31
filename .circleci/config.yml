@@ -547,6 +547,8 @@ jobs:
                     IMAGE="ghcr.io/fabiocicerchia/nginx-lua/nginx-lua:${NGINX_VER}-alpine${OS_VER}"
                     make sign-manifest IMAGE="${IMAGE}"
                   done
+                environment:
+                  SIGN_MAX_RETRIES: "7"
 
 #      - run:
 #          name: Cleanup per-arch suffix tags from Docker Hub

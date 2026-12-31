@@ -15,9 +15,9 @@ Feature: Publishing multi-architecture manifests
     And the command exits with status 0
 
   @id:bin.publishing.registry-push.002 @rule:publishing.manifests.stop-on-first-failure @inferred @source:bin/docker_ops.py#bundle_images
-  Scenario: Bundling stops with a failure status when a manifest still cannot be published after retrying
+  Scenario: Bundling stops with a failure status when a manifest cannot be published
     Given the supported versions list a mainline and a stable nginx version
     And the arm64v8 image of the mainline version was never built
     When the operator bundles the images for the "alpine" distribution
-    Then the command is retried and the stable version is not bundled
+    Then the command is not retried and the stable version is not bundled
     And the command exits with status 1

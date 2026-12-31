@@ -10,9 +10,25 @@
 EXTENDED_IMAGE=YES
 NPROC := $(shell nproc)
 
+# The versions and checksums the build asked for: Docker passes them as environment
+# variables, which .env.dist would otherwise silently replace.
+ENV_VERSIONS := $(foreach v,$(filter VER_%,$(.VARIABLES)),$(if $(filter environment,$(origin $v)),$v))
+$(foreach v,$(ENV_VERSIONS),$(eval ASKED_$v := $($v)))
+$(foreach v,$(ENV_VERSIONS),$(eval ASKED_$(v:VER_%=SHA256_%) := $($(v:VER_%=SHA256_%))))
+
 # Load SHA256 checksums and version variables from .env.dist
 # These are populated by bin/generate-deps-env.py and verified at download time
 -include .env.dist
+
+# A version other than the one in .env.dist needs its own checksum: the pinned one is
+# for another file. Without it, secure_download stops the build.
+define use_asked_version
+ifneq ($($(1)),$(ASKED_$(1)))
+$(1) := $(ASKED_$(1))
+$(1:VER_%=SHA256_%) := $(ASKED_$(1:VER_%=SHA256_%))
+endif
+endef
+$(foreach v,$(ENV_VERSIONS),$(eval $(call use_asked_version,$v)))
 
 # Build-time guard: fail early if any SHA256 checksums are missing.
 # All checksums must be computed before building production images.
@@ -54,6 +70,7 @@ define secure_download
 		echo "FATAL: no SHA256 checksum pinned for $(1)"; \
 		echo "  Actual: $$ACTUAL_SHA256"; \
 		echo "  Pin it in src/.env.dist (bin/generate-deps-env.py computes it)."; \
+		echo "  For a version of your own, pass it as the SHA256_* build argument (README.md)."; \
 		rm -f $(2); exit 1; \
 	fi
 endef
