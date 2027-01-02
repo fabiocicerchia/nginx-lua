@@ -13,12 +13,13 @@ Feature: Building a trustworthy image
     And the build exits with a failure
     And the downloaded archive is deleted
 
-  @id:src.developer-tooling.build-targets.002 @rule:build.supply-chain.unpinned-checksum-warned @inferred @source:src/Makefile#secure_download @questionable
-  Scenario: A dependency without a pinned checksum is downloaded with a warning
+  @id:src.developer-tooling.build-targets.002 @rule:build.supply-chain.unpinned-checksum-stops-build @source:src/Makefile#secure_download
+  Scenario: A dependency without a pinned checksum stops the build
     Given no checksum, or RECOMPUTE_REQUIRED, is pinned for a dependency
     When the maintainer runs the build
-    Then the build prints "WARNING: No checksum pinned" with the actual SHA256
-    And the build continues
+    Then the build prints "FATAL: no SHA256 checksum pinned" with the actual SHA256
+    And the build exits with a failure
+    And the downloaded archive is deleted
 
   @id:src.developer-tooling.build-targets.003 @rule:build.branding.server-header-stays-nginx @inferred @source:src/Makefile#openresty-patches
   Scenario: The built server identifies itself as nginx, not openresty

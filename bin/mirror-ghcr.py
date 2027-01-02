@@ -5,9 +5,9 @@ Mirror the published multi-arch manifest lists from Docker Hub to GHCR.
 Only the default distro (alpine) is mirrored — GHCR is a secondary channel,
 not a full replica of Docker Hub.
 
-Runs after `docker manifest push` (make bundle-alpine) has published the
-manifest lists, and copies each tag with `docker buildx imagetools create`,
-which re-points the tag at the very same manifest list (both architectures)
+Runs after make bundle-alpine has published the manifest lists, and copies
+them with `docker buildx imagetools create`, which points every tag at the very
+same manifest list (both architectures)
 in the destination registry. Tags come from common.generate_tags(), so the
 GHCR tag set can never drift from the one Docker Hub received.
 
@@ -21,8 +21,6 @@ import docker_ops
 
 GHCR_REPO = "ghcr.io/fabiocicerchia/nginx-lua/nginx-lua"
 
-IMAGETOOLS_CREATE_COMMAND = "docker buildx imagetools create"
-
 
 def tag_name(image_ref):
     """Strip the repository prefix from a full image reference."""
@@ -30,18 +28,22 @@ def tag_name(image_ref):
 
 
 def mirror_images(nginx_version, os_distro, os_version, dry_run=False):
-    """Copy every tag of one (nginx_version, distro) pair to GHCR."""
-    for source in common.generate_tags(nginx_version, os_distro, os_version):
-        target = f"{GHCR_REPO}:{tag_name(source)}"
-        cmd = f"{IMAGETOOLS_CREATE_COMMAND} -t {target} {source}"
+    """Copy every tag of one (nginx_version, distro) pair to GHCR.
 
-        if dry_run:
-            print(cmd)
-            continue
+    They all point at the same manifest list, so it is read from Docker Hub once.
+    """
+    tags = common.generate_tags(nginx_version, os_distro, os_version)
+    targets = " ".join(f"-t {GHCR_REPO}:{tag_name(tag)}" for tag in tags)
+    source = f"{common.IMAGE_REPO}:{nginx_version}-{os_distro}{os_version}"
+    cmd = f"{docker_ops.DOCKER_IMAGETOOLS_CREATE} {targets} {source}"
 
-        if docker_ops.run_command(cmd, True)[0] != 0:
-            print(f"FATAL: Failed to mirror {source} to {target}")
-            return 1
+    if dry_run:
+        print(cmd)
+        return 0
+
+    if docker_ops.run_with_retry(cmd) != 0:
+        print(f"FATAL: Failed to mirror {source} to {GHCR_REPO}")
+        return 1
 
     return 0
 

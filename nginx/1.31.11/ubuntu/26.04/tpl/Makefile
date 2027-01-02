@@ -10,21 +10,44 @@
 EXTENDED_IMAGE=YES
 NPROC := $(shell nproc)
 
+# The versions and checksums the build asked for: Docker passes them as environment
+# variables, which .env.dist would otherwise silently replace.
+ENV_VERSIONS := $(foreach v,$(filter VER_%,$(.VARIABLES)),$(if $(filter environment,$(origin $v)),$v))
+$(foreach v,$(ENV_VERSIONS),$(eval ASKED_$v := $($v)))
+$(foreach v,$(ENV_VERSIONS),$(eval ASKED_$(v:VER_%=SHA256_%) := $($(v:VER_%=SHA256_%))))
+
 # Load SHA256 checksums and version variables from .env.dist
 # These are populated by bin/generate-deps-env.py and verified at download time
 -include .env.dist
 
+# A version other than the one in .env.dist needs its own checksum: the pinned one is
+# for another file. Without it, secure_download stops the build.
+define use_asked_version
+ifneq ($($(1)),$(ASKED_$(1)))
+$(1) := $(ASKED_$(1))
+$(1:VER_%=SHA256_%) := $(ASKED_$(1:VER_%=SHA256_%))
+endif
+endef
+$(foreach v,$(ENV_VERSIONS),$(eval $(call use_asked_version,$v)))
+
 # Build-time guard: fail early if any SHA256 checksums are missing.
 # All checksums must be computed before building production images.
-CHECK_UNPINNED := $(shell grep -c 'RECOMPUTE_REQUIRED' .env.dist 2>/dev/null || echo 0)
+CHECK_UNPINNED := $(shell grep -c 'RECOMPUTE_REQUIRED' .env.dist 2>/dev/null || true)
 ifneq ($(CHECK_UNPINNED), 0)
 $(warning WARNING: $(CHECK_UNPINNED) SHA256 checksum(s) marked RECOMPUTE_REQUIRED in .env.dist)
 $(warning Run bin/generate-deps-env.py to compute missing hashes before production builds.)
 endif
 
+# .env.dist is shared by mainline and stable, so nginx has one checksum per version.
+# The SHA256_NGINX build argument is for any other version, and never replaces these.
+SHA256_NGINX_PINNED := $(SHA256_NGINX_$(subst .,_,$(VER_NGINX)))
+ifneq ($(SHA256_NGINX_PINNED),)
+SHA256_NGINX := $(SHA256_NGINX_PINNED)
+endif
+
 # Secure download function: downloads a file and verifies its SHA256 checksum.
 # Usage: $(call secure_download,<url>,<output_file>,<expected_sha256>)
-# If the expected SHA256 is empty, the download proceeds with a warning.
+# If the expected SHA256 is empty or RECOMPUTE_REQUIRED, the build FAILS too.
 # If the SHA256 does not match, the build FAILS immediately.
 # Ref: SLSA Level 2 - verified source integrity
 # Ref: Cyber Resilience Act Article 47 - supply chain integrity
@@ -44,8 +67,11 @@ define secure_download
 			echo "  SHA256 verified OK: $$ACTUAL_SHA256"; \
 		fi; \
 	else \
-		echo "  WARNING: No checksum pinned - SHA256: $$ACTUAL_SHA256"; \
-		echo "  Pin this hash in src/.env.dist to prevent supply chain attacks."; \
+		echo "FATAL: no SHA256 checksum pinned for $(1)"; \
+		echo "  Actual: $$ACTUAL_SHA256"; \
+		echo "  Pin it in src/.env.dist (bin/generate-deps-env.py computes it)."; \
+		echo "  For a version of your own, pass it as the SHA256_* build argument (README.md)."; \
+		rm -f $(2); exit 1; \
 	fi
 endef
 
@@ -64,14 +90,12 @@ endef
 # broke on every nginx version other than the 1.31.2 it was cut against, and
 # broke again whenever openresty's own patch was itself skipped as drifted.
 SKIPPED_PATCHES=server_header
-# ponytail: openresty patch source. Empty (default) tracks master, because
+# openresty patch source: the commit VER_OPENRESTY_PATCHES names in .env.dist.
 # openresty only adds a patches/nginx/<ver>/ directory for a new nginx release
-# on master - a hard pin would break `make auto-update` the moment nginx bumps.
-# Set VER_OPENRESTY_PATCHES=<tag|sha> to pin a specific build. Either way the
-# resolved commit is written to patches/.openresty-ref so any image can be
-# traced back to the exact patch set it was built from (see
-# licenses/openresty-patches.LICENSE).
-VER_OPENRESTY_PATCHES?=
+# on master, so `make auto-update` moves the pin to master's latest commit and
+# the change is reviewed like any other version bump. The commit is written to
+# patches/.openresty-ref so any image can be traced back to the exact patch set
+# it was built from (see licenses/openresty-patches.LICENSE).
 # All-or-nothing per patch FILE, not across the set. The dry-run gate below
 # exits non-zero if any hunk would fail and writes nothing, so a drifted patch
 # is skipped whole rather than landing a subset and corrupting the source.
@@ -86,10 +110,14 @@ VER_OPENRESTY_PATCHES?=
 # skips more official patches outright - i.e. changes what ships.
 openresty-patches:
 	mkdir -p /nginx-${VER_NGINX}/patches
-	git clone --depth 1 https://github.com/openresty/openresty.git; \
-	if [ -n "$(VER_OPENRESTY_PATCHES)" ]; then \
-		( cd openresty && git fetch --depth 1 origin "$(VER_OPENRESTY_PATCHES)" && git checkout -q FETCH_HEAD ); \
+	if ! printf '%s' "$(VER_OPENRESTY_PATCHES)" | grep -qE '^[0-9a-f]{40}$$'; then \
+		echo "FATAL: VER_OPENRESTY_PATCHES must be a full commit SHA (src/.env.dist)" >&2; \
+		exit 1; \
 	fi; \
+	git init -q openresty \
+		&& git -C openresty fetch -q --depth 1 https://github.com/openresty/openresty.git "$(VER_OPENRESTY_PATCHES)" \
+		&& git -C openresty checkout -q FETCH_HEAD \
+		|| { echo "FATAL: cannot fetch openresty commit $(VER_OPENRESTY_PATCHES)" >&2; exit 1; }; \
 	( cd openresty && git rev-parse HEAD ) > /nginx-${VER_NGINX}/patches/.openresty-ref; \
 	echo "openresty patch source: $$(cat /nginx-${VER_NGINX}/patches/.openresty-ref)"; \
 	# ponytail: openresty only publishes patches for mainline (odd) nginx

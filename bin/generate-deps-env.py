@@ -10,12 +10,16 @@ the GitHub API to get the latest tags and commits.
 import hashlib
 import os
 import re
+import subprocess  # nosec B404
 import sys
+import tarfile
+import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
 import requests
 
+import common
 from deps_manifest import DEPENDENCIES
 
 
@@ -40,6 +44,57 @@ def compute_sha256(url):
             file=sys.stderr,
         )
         return "RECOMPUTE_REQUIRED"
+
+
+# The developers who sign nginx's source releases, from
+# https://nginx.org/en/pgp_keys.html: arut, pluknet and thresh. A release signed by
+# anyone else (sai's key, new in November 2026, included) stops the update until
+# their key is reviewed and added:
+#   gpg --export-options export-minimal --export <fingerprints> > this file
+# The file does not follow nginx.org: thresh's key expires on 2027-05-17 unless it is
+# exported again, and a key nginx withdraws has to be removed by hand.
+NGINX_KEYRING = Path(__file__).resolve().parent / "nginx-release-keys.gpg"
+
+
+def signed_sha256(url, keyring=NGINX_KEYRING):
+    """SHA256 of a file whose detached signature (<url>.asc) a key in keyring made.
+
+    Raises on a missing or bad signature: a checksum recorded from an unverified
+    file would only prove that later downloads match the first one. Raises too when
+    the archive holds another release than its name says: a signature covers the
+    content, not the name, so an older signed release would pass.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = []
+        for name, source in (("file.asc", f"{url}.asc"), ("file", url)):
+            resp = requests.get(source, timeout=60)
+            resp.raise_for_status()
+            paths.append(Path(tmp) / name)
+            paths[-1].write_bytes(resp.content)
+        check = subprocess.run(  # nosec B603 B607 - fixed command, no shell
+            ["gpgv", "--keyring", str(keyring), *map(str, paths)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if check.returncode != 0:
+            raise RuntimeError(f"Signature check failed for {url}:\n{check.stderr}")
+        release = url.rsplit("/", 1)[-1].removesuffix(".tar.gz")
+        with tarfile.open(paths[-1]) as archive:
+            folders = {name.split("/")[0] for name in archive.getnames()}
+        if folders != {release}:
+            raise RuntimeError(f"{url} holds {sorted(folders)}, not {release}")
+        return hashlib.sha256(paths[-1].read_bytes()).hexdigest()
+
+
+def nginx_checksums():
+    """One SHA256_NGINX_<version> line per supported nginx version (dots as underscores)."""
+    versions = common.load_supported_versions()
+    lines = []
+    for ver in dict.fromkeys((versions["nginx_mainline"], versions["nginx_stable"])):
+        sha256 = signed_sha256(f"https://nginx.org/download/nginx-{ver}.tar.gz")
+        lines.append(f"SHA256_NGINX_{ver.replace('.', '_')}={sha256}")
+    return "\n".join(lines)
 
 
 def github_owner_repo(repo_url):
@@ -192,13 +247,12 @@ def get_stream_lua_commit_for_api_version(required_version):
     )
 
 
-def get_latest_commit(repo_url):
-    """Get the latest commit SHA from a GitHub repository's default branch via API."""
+def get_latest_commit(repo_url, path=""):
+    """Latest commit on a GitHub repository's default branch, or the latest to touch path."""
     owner_repo = github_owner_repo(repo_url)
     url = f"https://api.github.com/repos/{owner_repo}/commits"
-    resp = requests.get(
-        url, params={"per_page": 1}, headers=github_api_headers(), timeout=30
-    )
+    params = {"per_page": 1, "path": path}
+    resp = requests.get(url, params=params, headers=github_api_headers(), timeout=30)
     resp.raise_for_status()
 
     commits = resp.json()
@@ -233,7 +287,12 @@ def main():
         for dep in DEPENDENCIES
     ]
 
-    template_vars = {}
+    template_vars = {
+        "sha256_nginx": nginx_checksums(),
+        "ver_openresty_patches": get_latest_commit(
+            "https://github.com/openresty/openresty", "patches/nginx"
+        ),
+    }
 
     # lua-resty-core pins lua-nginx-module to an exact version (see
     # get_resty_core_required_lua_module), so resolve resty-core first and

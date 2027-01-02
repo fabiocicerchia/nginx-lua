@@ -2,7 +2,7 @@
 # Sign a multi-arch manifest list (index) with cosign (keyless OIDC) and
 # attach per-platform CycloneDX SBOM attestations to the index digest.
 #
-# This script runs after `docker manifest push` has published the index.
+# This script runs after the bundle job has published the index.
 # It is the counterpart to bin/sign-image.sh:
 #
 #   * bin/sign-image.sh    — signs each per-arch image right after its
@@ -54,7 +54,8 @@ echo "=== Resolving manifest list digest: ${IMAGE_REF} ==="
 MANIFEST_RAW_FILE=$(mktemp /tmp/manifest-raw-XXXXXX)
 trap 'rm -f "$MANIFEST_RAW_FILE"' EXIT
 
-if ! docker buildx imagetools inspect "$IMAGE_REF" --raw > "$MANIFEST_RAW_FILE" 2>/dev/null; then
+# shellcheck disable=SC2016  # expanded by the inner bash
+if ! retry_on_rate_limit bash -c 'docker buildx imagetools inspect "$1" --raw > "$2"' _ "$IMAGE_REF" "$MANIFEST_RAW_FILE"; then
     echo "ERROR: Cannot resolve manifest for ${IMAGE_REF}"
     echo "  Ensure docker CLI with buildx is available and the image exists in the registry."
     exit 1

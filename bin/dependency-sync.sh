@@ -6,7 +6,7 @@ set -euo pipefail
 python3 -m pip install --quiet --break-system-packages -r bin/requirements.txt
 make auto-update
 
-git add supported_versions nginx/ src/ docs/TAGS.md README.md fossa-deps.yml
+git add Dockerfile supported_versions nginx/ src/ docs/TAGS.md README.md fossa-deps.yml
 if git diff --cached --quiet; then
     echo "Nothing to commit: the derived files already match deps/."
     exit 0
