@@ -20,7 +20,6 @@ generate_deps_env = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(generate_deps_env)
 
 
-
 def release(folder):
     """A .tar.gz with one file in this folder."""
     buffer = io.BytesIO()
@@ -40,9 +39,18 @@ class SignedSha256Test(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        self.gpg("--passphrase", "", "--quick-gen-key", "Test <t@example.com>", "ed25519", "sign")
+        self.gpg(
+            "--passphrase",
+            "",
+            "--quick-gen-key",
+            "Test <t@example.com>",
+            "ed25519",
+            "sign",
+        )
         self.addCleanup(
-            subprocess.run, ["gpgconf", "--homedir", str(self.home), "--kill", "all"], check=False
+            subprocess.run,
+            ["gpgconf", "--homedir", str(self.home), "--kill", "all"],
+            check=False,
         )
         self.keyring = self.home / "trusted.gpg"
         self.keyring.write_bytes(self.gpg("--export"))

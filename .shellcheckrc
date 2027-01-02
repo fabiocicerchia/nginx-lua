@@ -1,0 +1,3 @@
+# The entrypoint scripts in src/ follow the official nginx image: `local` in sh,
+# word splitting on purpose, and files sourced at run time.
+disable=SC1090,SC2034,SC2046,SC3043

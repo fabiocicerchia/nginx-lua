@@ -1,0 +1,38 @@
+# Accepted HIGH findings, each with its reason. They expire, and then the gate
+# asks again.
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - "nginx/**"
+      - "src/**"
+      - "Dockerfile"
+      - ".clusterfuzzlite/**"
+      - "deps/**"
+    expired_at: 2027-06-30
+    statement: >-
+      The nginx master process starts as root and drops its workers.
+      nginx/ is the archive of generated Dockerfiles.
+  - id: DS-0010
+    paths:
+      - "nginx/**"
+      - "src/**"
+    expired_at: 2027-06-30
+    statement: >-
+      The nginx master process starts as root and drops its workers.
+      nginx/ is the archive of generated Dockerfiles.
+  - id: DS-0015
+    paths:
+      - "nginx/**"
+      - "src/**"
+    expired_at: 2027-06-30
+    statement: >-
+      The nginx master process starts as root and drops its workers.
+      nginx/ is the archive of generated Dockerfiles.
+  - id: DS-0019
+    paths:
+      - "nginx/**"
+      - "src/**"
+    expired_at: 2027-06-30
+    statement: >-
+      The nginx master process starts as root and drops its workers.
+      nginx/ is the archive of generated Dockerfiles.

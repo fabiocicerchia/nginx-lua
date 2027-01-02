@@ -18,8 +18,6 @@
 #
 # Resolves the index digest from the registry via `docker buildx imagetools
 # inspect --raw` so it matches the bytes the registry actually stores.
-# Ref: Cyber Resilience Act Article 47 - SBOM requirement
-# Ref: NIS2 Article 21(2)(d) - supply chain security
 set -euo pipefail
 
 # shellcheck disable=SC1091

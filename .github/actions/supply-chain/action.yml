@@ -1,0 +1,44 @@
+# Managed centrally — edit the shared config, not this copy.
+#
+# The supply-chain gate, as one step a workflow calls by local path:
+#
+#   - uses: ./.github/actions/supply-chain
+#
+# A composite action rather than a reusable workflow because the gate needs its
+# script, and `github.action_path` is the script next to this file.
+#
+# Vendored: check-drift.sh copies this directory into every repo, and a fix to
+# the gate reaches the fleet with the next sync, like any other shared file. It
+# used to be called cross-repo by pinned SHA, but repo-skeleton is private and a
+# public repository cannot use an action that lives in a private one — every
+# fleet run failed with "Unable to resolve action ... repository not found".
+#
+# Dependabot does not look in .github/actions/, so the osv-scanner pin below is
+# bumped by hand here, and the sync carries it to the fleet.
+name: supply-chain
+description: >-
+  Fail on locked dependencies that are known-malicious or vulnerable
+  (osv-scanner), published under 7 days ago, or yanked from their registry.
+  On a Dependabot pull request a young version only warns: there it is a
+  security update, which skips the cooldown on purpose.
+
+runs:
+  using: composite
+  steps:
+    # Skipped when there is nothing to scan: osv-scanner exits non-zero on a
+    # tree with no lockfile, and the template ships none.
+    - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932  # v2.7.1
+      if: hashFiles('**/uv.lock', '**/*requirements*.txt', '**/go.mod', '**/package-lock.json') != ''
+      with:
+        scan-args: |-
+          --recursive
+          ./
+
+    # The runner's own python3 is enough: the script is standard library only
+    # (tomllib needs 3.11; ubuntu-latest ships 3.12). Its offline test runs in
+    # the skeleton's CI, not here: at a pinned SHA it would only re-test code
+    # that cannot have changed.
+    - shell: bash
+      env:
+        AGE_IS_WARNING: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+      run: python3 "$GITHUB_ACTION_PATH/lock_age.py"

@@ -1,7 +1,5 @@
 #!/bin/bash
 # Vulnerability scanning gate - blocks push if CRITICAL/HIGH CVEs found
-# Ref: Cyber Resilience Act Article 11 - vulnerability handling
-# Ref: NIS2 Article 21(2)(e) - vulnerability disclosure and handling
 set -euo pipefail
 
 IMAGE_REF="$1"

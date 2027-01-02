@@ -1,0 +1,13 @@
+{
+  // Existing pages, not reformatted here. New ones are linted: add nothing to this list.
+  "ignores": [
+    ".github/ISSUE_TEMPLATE/bug_report.md",
+    "README.md",
+    "SECURITY.md",
+    "SUPPLY_CHAIN_SECURITY.md",
+    "docs/CODE_OF_CONDUCT.md",
+    "docs/CONTRIBUTING.md",
+    "docs/DEV.md",
+    "docs/RESTY.md"
+  ]
+}

@@ -1,0 +1,49 @@
+# Managed centrally — edit the shared config, not this copy.
+#
+# SBOM diff — what a pull request changes in the dependency tree, as a plain
+# comment: major-version jumps first, licence changes flagged, added and removed
+# dependencies grouped. sbom-diff generates both sides itself from `base-ref`,
+# which is the half a plain `run:` step cannot get.
+#
+# This replaced dependency-review.yml, which is deleted rather than run
+# alongside: two bots on the same diff means the second one gets ignored.
+# sbom-diff works from SBOMs, so it also sees container contents and OS
+# packages that dependency-review never does, and it runs on private repos.
+#
+# Only on pull requests. The release SBOM travels with the artifact instead —
+# goreleaser writes one per archive, publish.yml attaches one to the image — and
+# the per-push SBOM this file used to upload was an artifact nothing read.
+#
+# .syft.yaml keeps `.github/` out of the scan: the actions a workflow calls are
+# CI tooling, not shipped dependencies, and counting them made every pull request
+# that touched a workflow trip the added-transitive gate.
+name: sbom
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sbom-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diff:
+    name: SBOM diff
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write  # the comment
+    steps:
+      # Default depth 1: sbom-diff shallow-fetches `base-ref` itself before
+      # scanning it, so full history here would be paid for and unused.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: fabiocicerchia/sbom-diff@4c0954e86cc21493cc8e58b0ccfd5cee554c109a  # v1.2.0
+        with:
+          scan-path: .
+          fail-on: license
+          max-added-transitive: 10

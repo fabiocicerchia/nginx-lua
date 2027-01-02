@@ -46,11 +46,15 @@ class NginxChecksumTest(unittest.TestCase):
 
     def test_pin_wins_over_the_argument(self):
         """The build argument cannot replace a checksum from .env.dist."""
-        self.assertEqual(self.fetch("VER_NGINX=1.2.3", "SHA256_NGINX=bad").returncode, 0)
+        self.assertEqual(
+            self.fetch("VER_NGINX=1.2.3", "SHA256_NGINX=bad").returncode, 0
+        )
 
     def test_other_version_with_its_checksum(self):
         """Any other version builds when its checksum is given."""
-        self.assertEqual(self.fetch("VER_NGINX=9.9.9", f"SHA256_NGINX={SHA256}").returncode, 0)
+        self.assertEqual(
+            self.fetch("VER_NGINX=9.9.9", f"SHA256_NGINX={SHA256}").returncode, 0
+        )
 
     def test_other_version_with_a_wrong_checksum(self):
         """A wrong checksum stops the build."""
@@ -96,7 +100,9 @@ class VersionArgumentTest(unittest.TestCase):
 
     def test_pin_wins_over_the_checksum_argument(self):
         """A checksum alone cannot replace the pinned one."""
-        self.assertEqual(self.used("VER_NJS=1.0", "SHA256_NJS=other"), ["1.0", "pinned"])
+        self.assertEqual(
+            self.used("VER_NJS=1.0", "SHA256_NJS=other"), ["1.0", "pinned"]
+        )
 
     def test_other_version(self):
         """Another version comes with its own checksum, never with the pinned one."""
@@ -107,7 +113,9 @@ class VersionArgumentTest(unittest.TestCase):
         """Docker drops an argument the Dockerfile does not name."""
         for dockerfile in (ROOT / "src").glob("Dockerfile.*"):
             args = re.findall(r"^ARG (VER|SHA256)_(\w+)=", dockerfile.read_text(), re.M)
-            names = {kind: {n for k, n in args if k == kind} for kind in ("VER", "SHA256")}
+            names = {
+                kind: {n for k, n in args if k == kind} for kind in ("VER", "SHA256")
+            }
             self.assertEqual(names["VER"], names["SHA256"], dockerfile.name)
 
 
@@ -116,7 +124,9 @@ class RootDockerfileTest(unittest.TestCase):
 
     def test_its_nginx_version_has_a_checksum(self):
         """It builds against src/, so its version has to be one src/.env.dist pins."""
-        version = re.search(r"^ARG VER_NGINX=(\S+)", (ROOT / "Dockerfile").read_text(), re.M)
+        version = re.search(
+            r"^ARG VER_NGINX=(\S+)", (ROOT / "Dockerfile").read_text(), re.M
+        )
         name = f"SHA256_NGINX_{version[1].replace('.', '_')}"
         pins = (ROOT / "src" / ".env.dist").read_text()
         self.assertRegex(pins, rf"(?m)^{name}=[0-9a-f]{{64}}$")

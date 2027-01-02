@@ -1,6 +1,5 @@
 # SHA256 checksums for all source dependencies
 # Ref: SLSA Level 2 requirement - verified source integrity
-# Ref: Cyber Resilience Act Article 47 - supply chain integrity
 #
 # IMPORTANT: These checksums MUST be updated when dependency versions change.
 # Run `make verify-checksums` to regenerate after version updates.

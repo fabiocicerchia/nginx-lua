@@ -235,7 +235,7 @@ ENV PKG_RELEASE     1
 # -O2                       Recommended optimizations
 # -fstack-protector-strong  Stack smashing protector
 # -Wformat                  Check calls to make sure that the arguments supplied have types appropriate to the format string specified
-# -Werror=format-security   Reject potentially unsafe format string arguents
+# -Werror=format-security   Reject potentially unsafe format string arguments
 # -Wp,-D_FORTIFY_SOURCE=2   Run-time buffer overflow detection
 # -fPIC                     No text relocations
 # ORIGINAL VALUE: -g -O2 -ffile-prefix-map=/home/builder/debuild/nginx-1.27.5/debian/debuild-base/nginx-1.27.5=. -fstack-protector-strong -Wformat -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -fPIC

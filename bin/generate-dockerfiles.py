@@ -28,7 +28,9 @@ def main():
     # src/, which has a checksum for the supported nginx versions only.
     default = common.DEFAULT_DISTRO
     shutil.copyfile(
-        common.get_dockerfile_path(versions["nginx_mainline"], default, versions[default]),
+        common.get_dockerfile_path(
+            versions["nginx_mainline"], default, versions[default]
+        ),
         "./Dockerfile",
     )
 

@@ -1,0 +1,8 @@
+# codespell, as gandalf's pull-request review runs it. CI's own spell check is
+# typos; this only stops codespell flagging the words typos was told are real.
+# Written into a repo only when it has none (SEED_ONLY in check-drift.sh).
+[codespell]
+# Neovim's `:enew`.
+ignore-words-list = enew
+# `word = "word"`, the form of every entry in _typos.toml.
+ignore-regex = \b([\w.-]+) = "\1"

@@ -12,7 +12,9 @@ REPO = "fabiocicerchia/nginx-lua"
 
 @mock.patch.object(docker_ops.time, "sleep")
 @mock.patch.object(
-    docker_ops.common, "generate_tags", return_value=[f"{REPO}:1.2", f"{REPO}:1.2.3-debian9"]
+    docker_ops.common,
+    "generate_tags",
+    return_value=[f"{REPO}:1.2", f"{REPO}:1.2.3-debian9"],
 )
 class BundleImagesTest(unittest.TestCase):
     def test_one_call_publishes_every_tag(self, _tags, _sleep):
@@ -26,7 +28,9 @@ class BundleImagesTest(unittest.TestCase):
         )
 
     def test_recovers_from_a_refusal(self, _tags, sleep):
-        with mock.patch.object(docker_ops, "run_command", side_effect=[[1, ""], [0, ""]]):
+        with mock.patch.object(
+            docker_ops, "run_command", side_effect=[[1, ""], [0, ""]]
+        ):
             self.assertEqual(docker_ops.bundle_images("1.2.3", "debian", "9"), 0)
         sleep.assert_called_once_with(docker_ops.RETRY_DELAYS[0])
 

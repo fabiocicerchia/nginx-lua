@@ -117,13 +117,17 @@ def version_tuple(ver):
     return tuple(int(part) for part in match.group(1).split("."))
 
 
-MODULES_MANIFEST = Path(__file__).resolve().parent.parent / "deps" / "modules" / "modules.yml"
+MODULES_MANIFEST = (
+    Path(__file__).resolve().parent.parent / "deps" / "modules" / "modules.yml"
+)
 
 
 def tracked_version(repo_url):
     """Return the version deps/modules/modules.yml pins a repository to (Dependabot keeps it current)."""
     owner_repo = github_owner_repo(repo_url)
-    match = re.search(rf"uses:\s*{re.escape(owner_repo)}@(\S+)", MODULES_MANIFEST.read_text())
+    match = re.search(
+        rf"uses:\s*{re.escape(owner_repo)}@(\S+)", MODULES_MANIFEST.read_text()
+    )
     if not match:
         raise RuntimeError(f"No `uses: {owner_repo}@<ref>` line in {MODULES_MANIFEST}")
     return match.group(1).lstrip("v")
@@ -216,7 +220,9 @@ def get_stream_lua_commit_for_api_version(required_version):
         raw.raise_for_status()
         m = re.search(r"ngx_stream_lua_version\s+(\d+)", raw.text)
         if not m:
-            raise RuntimeError(f"Could not find ngx_stream_lua_version in {sha}:{api_path}")
+            raise RuntimeError(
+                f"Could not find ngx_stream_lua_version in {sha}:{api_path}"
+            )
         return int(m.group(1))
 
     # If the most recent commit on ngx_stream_lua_api.h is at the required
@@ -230,7 +236,9 @@ def get_stream_lua_commit_for_api_version(required_version):
         if api_version_at(sha) == required_version + 1:
             parents = commit.get("parents", [])
             if not parents:
-                raise RuntimeError(f"Commit {sha} bumping to {required_version + 1} has no parent")
+                raise RuntimeError(
+                    f"Commit {sha} bumping to {required_version + 1} has no parent"
+                )
             return parents[0]["sha"]
 
     raise RuntimeError(
@@ -306,7 +314,9 @@ def main():
     # when an even newer RC gets the same treatment (ships in an official
     # OpenResty release) ahead of its own next stable tag.
     VERIFIED_RESTY_CORE_RC = "0.1.35rc3"
-    latest_stable_resty_core = tracked_version("https://github.com/openresty/lua-resty-core")
+    latest_stable_resty_core = tracked_version(
+        "https://github.com/openresty/lua-resty-core"
+    )
     if version_tuple(latest_stable_resty_core) >= version_tuple(VERIFIED_RESTY_CORE_RC):
         resty_core_ver = latest_stable_resty_core
         print(
@@ -327,10 +337,13 @@ def main():
     # patch version as the required one: version_tuple() drops the rc suffix,
     # so 0.10.32rc8 and 0.10.32 both compare as (0, 10, 32).
     VERIFIED_LUA_NGINX_MODULE_RC = "0.10.32rc8"
-    latest_stable_lua_nginx_module = tracked_version("https://github.com/openresty/lua-nginx-module")
-    if (
-        version_tuple(latest_stable_lua_nginx_module) < version_tuple(pinned_lua_nginx_module)
-        and version_tuple(VERIFIED_LUA_NGINX_MODULE_RC) == version_tuple(pinned_lua_nginx_module)
+    latest_stable_lua_nginx_module = tracked_version(
+        "https://github.com/openresty/lua-nginx-module"
+    )
+    if version_tuple(latest_stable_lua_nginx_module) < version_tuple(
+        pinned_lua_nginx_module
+    ) and version_tuple(VERIFIED_LUA_NGINX_MODULE_RC) == version_tuple(
+        pinned_lua_nginx_module
     ):
         pinned_lua_nginx_module = VERIFIED_LUA_NGINX_MODULE_RC
     print(
@@ -340,8 +353,12 @@ def main():
     )
 
     # Same lock as lua-nginx-module above, for the stream subsystem.
-    required_stream_api_version = get_resty_core_required_stream_lua_api_version(resty_core_ver)
-    pinned_stream_lua = get_stream_lua_commit_for_api_version(required_stream_api_version)
+    required_stream_api_version = get_resty_core_required_stream_lua_api_version(
+        resty_core_ver
+    )
+    pinned_stream_lua = get_stream_lua_commit_for_api_version(
+        required_stream_api_version
+    )
     print(
         f"lua-resty-core {resty_core_ver} pins ngx_stream_lua_version to "
         f"{required_stream_api_version} -> commit {pinned_stream_lua}",
@@ -374,9 +391,13 @@ def main():
     # The pair below is what actually breaks at runtime when it desyncs
     # (every resty test bails with "ngx_http_lua_module X required"), and it
     # desyncs silently - fail the nightly here instead of in the image build.
-    emitted_pin = get_resty_core_required_lua_module(template_vars["ver_lua_resty_core"])
+    emitted_pin = get_resty_core_required_lua_module(
+        template_vars["ver_lua_resty_core"]
+    )
     # Numeric compare: 0.10.32rc8 satisfies a 0.10.32 requirement.
-    if version_tuple(emitted_pin) != version_tuple(template_vars["ver_lua_nginx_module"]):
+    if version_tuple(emitted_pin) != version_tuple(
+        template_vars["ver_lua_nginx_module"]
+    ):
         raise RuntimeError(
             f"version pair desync: lua-resty-core "
             f"{template_vars['ver_lua_resty_core']} requires lua-nginx-module "

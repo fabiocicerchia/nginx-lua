@@ -1,0 +1,9 @@
+# Managed centrally — edit the shared config, not this copy.
+#
+# syft (run by sbom-diff in sbom.yml) catalogs what this repo ships. The actions
+# a workflow calls are CI tooling, not shipped dependencies: left in, every pull
+# request that touches a workflow reads as dozens of new transitive dependencies
+# and trips the sbom-diff gate. Relative to the scanned directory, so it applies
+# to the base checkout sbom-diff scans as well as to the head.
+exclude:
+  - "./.github/**"

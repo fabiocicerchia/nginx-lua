@@ -49,7 +49,6 @@ endif
 # If the expected SHA256 is empty or RECOMPUTE_REQUIRED, the build FAILS too.
 # If the SHA256 does not match, the build FAILS immediately.
 # Ref: SLSA Level 2 - verified source integrity
-# Ref: Cyber Resilience Act Article 47 - supply chain integrity
 define secure_download
 	@echo "=== Secure Download: $(1) ===" && \
 	curl -sfLo $(2) "$(1)" && \

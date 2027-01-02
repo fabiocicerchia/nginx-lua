@@ -1,0 +1,107 @@
+# Managed centrally — edit the shared config, not this copy.
+#
+# Two jobs, not one: a secret found by gitleaks must not stop trivy from
+# reporting, or a pull request fixing one finding hides the other until the next
+# run. Both block the merge — trivy fails on fixable CRITICAL/HIGH findings
+# rather than only listing them in the Security tab, because a list nobody is
+# made to read is how the fleet's known CVEs went unpatched.
+name: security
+
+on:
+  # No push trigger: the pull request already ran this on the identical
+  # tree. What a merge cannot tell you, the schedule below can.
+  pull_request:
+  schedule:
+    - cron: "27 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks reads the pull request's commits
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0 # every commit, not just the tip
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e  # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  vulns:
+    name: filesystem & dependency scan (trivy)
+    # A github-actions bump touches workflow files only; it cannot add a CVE.
+    if: ${{ !startsWith(github.head_ref, 'dependabot/github_actions/') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload the trivy SARIF to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # osv-scanner is not here: supply-chain.yml runs it as a gate on every pull
+      # request and daily, and a second, non-blocking copy only doubled the noise.
+      - name: trivy filesystem
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          # Fixtures and examples are often wrong on purpose (a linter's golden
+          # cases, a demo of what not to do) and are not what the repo ships.
+          skip-dirs: examples,testdata,tests/golden,tests/fixtures
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: sarif
+          output: trivy.sarif
+          # Required with `format: sarif` — the action otherwise ignores
+          # `severity` ("Building SARIF report with all severities") and the
+          # LOW/MEDIUM findings then trip exit-code below.
+          limit-severities-for-sarif: true
+          # Still fails the job — the SARIF upload below is additional, not a
+          # replacement, so a finding is both red here and listed in the tab.
+          exit-code: "1"
+
+      # `always()` so findings still publish on the run they failed. Private
+      # repos skip it: code scanning needs Advanced Security and 403s there.
+      - name: upload trivy SARIF
+        if: always() && !github.event.repository.private
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+        with:
+          sarif_file: trivy.sarif
+
+      # License compliance, opt-in: a FOSSA project is per-repo, so `.fossa.yml`
+      # is not shipped — add one and this step picks it up. The secret check is
+      # in the script, not `if:`, so a repo without the project still goes green.
+      - name: fossa license scan
+        if: hashFiles('.fossa.yml') != ''
+        env:
+          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FOSSA_API_KEY:-}" ]; then
+            echo "::notice::FOSSA_API_KEY not configured — skipping license scan."
+            exit 0
+          fi
+          # Pinned to a commit so the script is a fixed, reviewable artifact (it
+          # still installs the latest fossa release — the binary is not pinned).
+          # Downloaded first so a truncated fetch fails here instead of half-running.
+          rev=10e2abc671d51ed671486da984d0fe601fa434d3
+          curl -fsSL -o "$RUNNER_TEMP/fossa-install.sh" \
+            "https://raw.githubusercontent.com/fossas/fossa-cli/$rev/install-latest.sh"
+          bash "$RUNNER_TEMP/fossa-install.sh"
+          fossa analyze
+          # Fails the job on a policy violation: copyleft in a permissive repo,
+          # or a dependency with no resolvable license.
+          fossa test --timeout 600

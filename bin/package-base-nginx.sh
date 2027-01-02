@@ -62,7 +62,7 @@ parse_arguments() {
 main() {
     # Parse arguments
     parse_arguments "$@"
-    
+
     # Validate inputs
     validate_input
 

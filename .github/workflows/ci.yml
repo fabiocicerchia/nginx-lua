@@ -1,0 +1,37 @@
+# Managed centrally — edit the shared config, not this copy.
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Lint, formatting and secret scanning live in code-quality.yml and
+# security.yml. This workflow exists to RUN THE TESTS — without it nothing in
+# the repo proves they pass, and the CI badge is measuring lint.
+#
+# Language tiers (overlays/{go,python,node}) replace this file with a version
+# that sets up a toolchain. This base version drives the one-verb front door,
+# so it works for any repo whose Makefile wires up `test`.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # A github-actions bump touches workflow files only, never the code under test.
+    if: ${{ !startsWith(github.head_ref, 'dependabot/github_actions/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # Skips only in the template, whose `make test` fails by design.
+      # check-drift.sh is template-only, so this is true in every real repo.
+      # Step level, not job level: hashFiles needs the checkout above.
+      - name: Test
+        if: hashFiles('check-drift.sh') == ''
+        run: make test

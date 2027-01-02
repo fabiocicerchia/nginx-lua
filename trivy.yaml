@@ -1,0 +1,2 @@
+# Read by trivy on its own; only points it at the exceptions file.
+ignorefile: .trivyignore.yaml

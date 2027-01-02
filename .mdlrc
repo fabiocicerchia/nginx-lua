@@ -1,0 +1,4 @@
+# mdl, as gandalf's pull-request review runs it. Its default is 80 columns; the
+# fleet's limit is 120, which editorconfig-checker enforces on Markdown as well.
+# Written into a repo only when it has none (SEED_ONLY in check-drift.sh).
+rules "~MD013"

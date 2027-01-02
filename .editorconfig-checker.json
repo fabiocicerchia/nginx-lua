@@ -1,0 +1,22 @@
+{
+  "Exclude": [
+    "^LICENSE$",
+    "^apply\\-settings\\.sh$",
+    "^check\\-drift\\.sh$",
+    "(^|/)specs/\\.atlas-specs\\.json$",
+    "^\\.circleci/",
+    "^\\.github/linters/\\.hadolint\\.yml$",
+    "^\\.pre-commit-config\\.yaml$",
+    "^\\.trivyignore\\.yaml$",
+    "^Dockerfile$",
+    "^Makefile$",
+    "^bin/",
+    "^deps/distros/Dockerfile$",
+    "^deps/nginx-mainline/Dockerfile$",
+    "^src/",
+    "^test/"
+  ],
+  "Disable": {
+    "IndentSize": true
+  }
+}

@@ -1,6 +1,6 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
 The following versions of nginx-lua are currently being supported with security updates.
 
@@ -9,7 +9,7 @@ The following versions of nginx-lua are currently being supported with security 
 | 1.29.7+   | :white_check_mark: |
 | < 1.29.7  | :x:                |
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
 **Please do not report security vulnerabilities through public GitHub issues.**
 
@@ -32,12 +32,11 @@ provide) to help us better understand the nature and scope of the possible issue
 
 This information will help triage your report more quickly.
 
-## Vulnerability Handling Timeline
+## Vulnerability handling targets
 
-In accordance with the **EU Cyber Resilience Act (CRA) Article 11** and
-**NIS2 Directive Article 21(2)(e)**:
+We aim to handle reports within these times. They are goals, not guarantees.
 
-| Action | Timeline |
+| Action | Target |
 | --- | --- |
 | Acknowledgement of report | Within 48 hours |
 | Initial assessment | Within 5 business days |
@@ -46,7 +45,7 @@ In accordance with the **EU Cyber Resilience Act (CRA) Article 11** and
 | Patch release (high) | Within 60 days of confirmation |
 | Public disclosure | Coordinated with reporter, max 90 days |
 
-## Supply Chain Security
+## Supply chain security
 
 All published Docker images are:
 - **Signed** with [cosign](https://github.com/sigstore/cosign) (Sigstore)
@@ -55,6 +54,6 @@ All published Docker images are:
 
 See [SUPPLY_CHAIN_SECURITY.md](SUPPLY_CHAIN_SECURITY.md) for full details.
 
-## Preferred Languages
+## Preferred languages
 
 We prefer all communications to be in English.
