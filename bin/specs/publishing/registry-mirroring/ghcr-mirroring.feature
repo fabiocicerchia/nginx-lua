@@ -17,7 +17,7 @@ Feature: Mirroring published images to GitHub Container Registry
   Scenario: A dry run lists the mirror commands without touching any registry
     Given the multi-arch manifest lists for alpine are published on Docker Hub
     When the operator runs the GHCR mirror with --dry-run
-    Then one copy command per tag is printed, from the Docker Hub tag to the GHCR tag
+    Then the copy from Docker Hub and the tagging on GHCR are printed for each version
     And no tag is created on GHCR
     And the run finishes without error
 

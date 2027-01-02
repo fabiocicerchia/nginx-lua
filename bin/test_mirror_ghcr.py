@@ -25,19 +25,22 @@ GHCR = "ghcr.io/fabiocicerchia/nginx-lua/nginx-lua"
 @mock.patch.object(mirror_ghcr.common, "generate_tags", return_value=TAGS)
 class MirrorImagesTest(unittest.TestCase):
     @mock.patch.object(mirror_ghcr.docker_ops, "run_command", return_value=[0, ""])
-    def test_runs_imagetools_create(self, run, _tags):
+    def test_copies_once_then_tags_the_copy(self, run, _tags):
         self.assertEqual(mirror_ghcr.mirror_images("1.2.3", "alpine", "3"), 0)
-        run.assert_called_once_with(
-            f"docker buildx imagetools create -t {GHCR}:1.2 -t {GHCR}:1.2.3-alpine3"
-            " fabiocicerchia/nginx-lua:1.2.3-alpine3",
-            True,
-            mirror_ghcr.docker_ops.subprocess.STDOUT,
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [
+                f"docker buildx imagetools create -t {GHCR}:1.2.3-alpine3"
+                " fabiocicerchia/nginx-lua:1.2.3-alpine3",
+                f"docker buildx imagetools create -t {GHCR}:1.2 {GHCR}:1.2.3-alpine3",
+            ],
         )
 
     @mock.patch.object(mirror_ghcr.docker_ops.time, "sleep")
     @mock.patch.object(mirror_ghcr.docker_ops, "run_command", return_value=[1, ""])
-    def test_failure_propagates(self, _run, _sleep, _tags):
+    def test_a_failed_copy_is_not_tagged(self, run, _sleep, _tags):
         self.assertEqual(mirror_ghcr.mirror_images("1.2.3", "alpine", "3"), 1)
+        self.assertEqual(len({call.args[0] for call in run.call_args_list}), 1)
 
 
 if __name__ == "__main__":
