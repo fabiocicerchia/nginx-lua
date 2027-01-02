@@ -186,6 +186,9 @@ repos:
     rev: 2eece55955ced00200be9729e9728cb7dacca505  # v2.15.1
     hooks:
       - id: hadolint-docker
+        # The hook's own entry names no tag, so `rev` pins nothing and a new hadolint
+        # fails untouched Dockerfiles. Bump this together with `rev`.
+        entry: ghcr.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d hadolint
         # Examples and fixtures are often wrong on purpose — a linter's demo
         # input, a golden case — and are not images anyone builds.
         exclude: (^|/)(examples|testdata|tests/golden|tests/fixtures)/
